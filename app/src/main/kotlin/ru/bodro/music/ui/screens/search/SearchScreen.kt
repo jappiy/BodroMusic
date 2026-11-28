@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -213,7 +214,9 @@ fun SearchScreen(
                     value = query,
                     onValueChange = viewModel::setQuery,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("search-field"),
-                    placeholder = { Text(stringResource(R.string.search_hint)) },
+                    placeholder = {
+                        Text(stringResource(R.string.search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {

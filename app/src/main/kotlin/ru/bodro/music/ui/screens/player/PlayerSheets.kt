@@ -2,6 +2,7 @@ package ru.bodro.music.ui.screens.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -277,17 +278,24 @@ private fun LyricsLines(lyrics: Lyrics, positionMs: Long, layout: LyricsLayout, 
             touchedAt = System.currentTimeMillis()
         }
     }
-    LaunchedEffect(active, touchedAt) {
+    val viewportSize = listState.layoutInfo.viewportSize
+    LaunchedEffect(lyrics, active, touchedAt, viewportSize) {
         if (active < 0 || touchedAt == Long.MAX_VALUE) return@LaunchedEffect
         val wait = touchedAt + LYRICS_IDLE_MS - System.currentTimeMillis()
         if (wait > 0) delay(wait)
-        // Текущая строка — около вертикального центра видимой области (а не у верхнего края).
+        // Координаты LazyColumn включают отрицательный viewportStartOffset из-за contentPadding.
         val info = listState.layoutInfo
-        val viewport = info.viewportEndOffset - info.viewportStartOffset
+        val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
         val itemSize = info.visibleItemsInfo.firstOrNull { it.index == active }?.size
             ?: info.visibleItemsInfo.map { it.size }.average().takeIf { !it.isNaN() }?.roundToInt()
             ?: 0
-        listState.animateScrollToItem(active, -(viewport / 2 - itemSize / 2).coerceAtLeast(0))
+        listState.animateScrollToItem(active, itemSize / 2 - center)
+        // После появления строки используем её реальную высоту, включая переносы и жирный шрифт.
+        val measured = listState.layoutInfo
+        measured.visibleItemsInfo.firstOrNull { it.index == active }?.let { item ->
+            val measuredCenter = (measured.viewportStartOffset + measured.viewportEndOffset) / 2f
+            listState.animateScrollBy(item.offset + item.size / 2f - measuredCenter)
+        }
     }
     val style = if (lyrics.synced) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge
     val size = if (lyrics.synced) layout.syncedSize else layout.plainSize
