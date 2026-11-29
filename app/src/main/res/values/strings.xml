@@ -743,4 +743,5 @@
     <string name="maintenance_schedule_hint">ЧЧ:ММ, например 06:30. По времени сервера; настройка общая для всех пользователей.</string>
     <string name="maintenance_schedule_save">Сохранить время</string>
     <string name="maintenance_schedule_saved">Время обслуживания сохранено</string>
+    <string name="reco_source_updated">Обновлено: %1$s · кандидатов: %2$d</string>
 </resources>

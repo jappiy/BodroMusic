@@ -34,6 +34,7 @@ class LibrarySnapshot:
     """Библиотека: ключи по каждому исполнителю трека (`A, B` — и `A`, и `B`) и ISRC → id."""
     library_alt: dict[str, str] = field(default_factory=dict)
     library_isrc: dict[str, str] = field(default_factory=dict)
+    library_mbid: dict[str, str] = field(default_factory=dict)
     """id всех треков (библиотека и пул) — проверка, что привязанная песня ещё есть."""
     ids: set[str] = field(default_factory=set)
     built_at: float = 0.0
@@ -124,7 +125,9 @@ class LibraryIndex:
         for alt in track_keys(song.artist, song.title)[1:]:
             snap.library_alt.setdefault(alt, song.id)
         if song.isrc:
-            snap.library_isrc.setdefault(song.isrc, song.id)
+            snap.library_isrc.setdefault(song.isrc.strip().upper(), song.id)
+        if song.mbid:
+            snap.library_mbid.setdefault(song.mbid.lower(), song.id)
         snap.artists.add(artist_key(song.artist))
         if song.album_artist:
             snap.artists.add(artist_key(song.album_artist))

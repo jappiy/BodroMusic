@@ -106,6 +106,7 @@ from .reco.engine import (
 )
 from .reco.harvest import YandexHarvester
 from .reco.library import LibraryIndex
+from .reco.octo import OctoAdapter
 from .reco.pool import PoolService
 from .reco.store import RecoStore
 from .reco.wave import WaveService
@@ -155,6 +156,7 @@ class Services:
     lyrics: LyricsService | None = None
     blurbs: BlurbService | None = None
     likes: LikesImport | None = None
+    octo: OctoAdapter | None = None
     images: ImageLookup | None = None
 
 
@@ -306,6 +308,7 @@ def build_services(settings: Settings, http: httpx.AsyncClient) -> Services:
     pool.wake_worker = worker.wake
     pool.cancel_request = worker.cancel
     engine = None
+    octo = OctoAdapter(http, settings.octo_url, settings.octo_credentials_file)
     blurbs_ref: list[BlurbService] = []  # подводки создаются ниже, а движку нужна ссылка
     if settings.engine_enabled:
         adapters = [
@@ -313,6 +316,7 @@ def build_services(settings: Settings, http: httpx.AsyncClient) -> Services:
             DeezerAdapter(http, settings.deezer_enabled),
             ListenBrainzAdapter(http, settings.listenbrainz_token, settings.listenbrainz_users),
             YandexArchiveAdapter(reco, yandex_links),
+            octo,
         ]
         engine = CandidateEngine(store, reco, settings, library_index, navidrome_db, adapters, pool.penalized_artists)
 
@@ -320,7 +324,7 @@ def build_services(settings: Settings, http: httpx.AsyncClient) -> Services:
             async def enqueue(owner: str, item) -> None:  # noqa: ANN001
                 await pool.enqueue(
                     owner, item.artist, item.title, album=item.album, duration_ms=item.duration_ms,
-                    cover_url=item.cover_url, source=",".join(item.sources), score=item.score,
+                    cover_url=item.cover_url, source=",".join(item.sources), score=item.score, ids=item.ids,
                 )  # fmt: skip
                 if blurbs_ref:
                     blurbs_ref[0].remember_reason(owner, item.key, ",".join(item.sources), item.seed)
@@ -438,6 +442,7 @@ def build_services(settings: Settings, http: httpx.AsyncClient) -> Services:
         lyrics=lyrics,
         blurbs=blurbs,
         likes=likes,
+        octo=octo,
         images=images,
     )
 
@@ -520,6 +525,8 @@ def create_app(services: Services | None = None, run_worker: bool = True) -> Fas
         if cached and cached[1] > now:
             if svc.likes is not None:
                 svc.likes.remember(creds)
+            if svc.octo is not None:
+                svc.octo.remember(creds)
             return creds
         try:
             ok = await svc.navidrome.check_user(creds)
@@ -533,6 +540,8 @@ def create_app(services: Services | None = None, run_worker: bool = True) -> Fas
         svc.auth_cache[key] = (creds.username, now + AUTH_CACHE_TTL_S)
         if svc.likes is not None:
             svc.likes.remember(creds)
+        if svc.octo is not None:
+            svc.octo.remember(creds)
         return creds
 
     User = Annotated[Credentials, Depends(current_user)]

@@ -599,6 +599,8 @@ data class EngineSource(
     val notFound: Int = 0,
     val promoted: Int = 0,
     val rejected: Int = 0,
+    val lastUpdated: Long? = null,
+    val candidateCount: Int = 0,
 ) {
     /** Переключатель выглядит включённым, только если источник включён и настроен. */
     val active: Boolean get() = enabled && available

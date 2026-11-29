@@ -379,6 +379,7 @@ class PoolService:
     async def enqueue(
         self, username: str, artist: str, title: str, *, album: str | None = None, duration_ms: int | None = None,
         cover_url: str | None = None, source: str | None = None, score: float = 0.0,
+        ids: dict[str, str] | None = None,
     ) -> bool:  # fmt: skip
         """Поставить трек в пул пользователя через цепочку источников (заявка `pool:<пользователь>`)."""
         from ..models import RequestKind
@@ -406,6 +407,9 @@ class PoolService:
             duration_ms=duration_ms,
             cover_url=cover_url,
         )
+        if ids:
+            request.state["recommendationIds"] = ids
+            self._store.save(request)
         self._reco.update_pool_track(
             track_id, request_id=request.id, location="queued", message=None, attempts=1, progress_sig=None,
             progress_at=self._clock(),
@@ -513,6 +517,9 @@ class PoolService:
             username=username, kind=RequestKind.TRACK, artist=track["artist"], title=track["title"],
             album=track.get("album"), duration_ms=track.get("duration_ms"), cover_url=track.get("cover_url"),
         )  # fmt: skip
+        if request.state.get("recommendationIds"):
+            fresh.state["recommendationIds"] = request.state["recommendationIds"]
+            self._store.save(fresh)
         self._reco.update_pool_track(
             track_id, request_id=fresh.id, location="queued", attempts=attempts + 1, progress_sig=None,
             progress_at=self._clock(), message=f"Загрузка зависла — попытка {attempts + 1}",

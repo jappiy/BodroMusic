@@ -623,6 +623,8 @@ class ChartEntryOut(ApiModel):
 
 
 class EngineSourceOut(ApiModel):
+    last_updated: int | None = None
+    candidate_count: int = 0
     name: str
     title: str
     enabled: bool

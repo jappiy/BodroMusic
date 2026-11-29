@@ -221,8 +221,15 @@ private fun EngineSourceRow(source: EngineSource, onEnabled: (EngineSource, Bool
                     color = if (source.available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 // Ошибка конфигурации: источник не участвует в подборе, пока её не устранят.
-                source.reason?.takeIf { !source.available }?.let {
+                source.reason?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                source.lastUpdated?.let { updated ->
+                    Text(
+                        stringResource(R.string.reco_source_updated, formatTime(updated), source.candidateCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (source.available || source.suggested > 0) {
                     Text(

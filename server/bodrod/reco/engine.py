@@ -40,6 +40,7 @@ import httpx
 from ..config import Settings
 from ..db import Store
 from ..metadata.lastfm import LastFmClient, LastFmError, _artist_name, _items
+from ..models import ACTIVE_STATUSES
 from ..navidrome_db import NavidromeDb
 from ..sources.base import unwanted_extras
 from .keys import artist_key, track_key
@@ -51,6 +52,7 @@ log = logging.getLogger(__name__)
 
 SOURCE_TITLES = {
     "lastfm": "Last.fm",
+    "octo": "Octo",
     "deezer": "Deezer",
     "listenbrainz": "ListenBrainz",
     "yandex_archive": "Архив Яндекса",
@@ -102,6 +104,7 @@ class Scored:
     sources: list[str]
     new_artist: bool
     seed: str | None = None
+    ids: dict[str, str] = field(default_factory=dict)
 
 
 class SourceAdapter(Protocol):
@@ -490,18 +493,21 @@ class CandidateEngine:
         prior = PRIOR_ALPHA / (PRIOR_ALPHA + PRIOR_BETA)
         return ((promoted + PRIOR_ALPHA) / (decided + PRIOR_ALPHA + PRIOR_BETA)) / prior
 
-    def weights(self) -> dict[str, float]:
+    def weights(self, username: str | None = None) -> dict[str, float]:
         config = self.config()["sources"]
-        stats = self.source_stats()
+        stats = self.source_stats(username)
         return {name: config[name]["weight"] * self.learned_weight(stats.get(name)) for name in self._adapters}
 
     def describe(self, viewer: str = "") -> dict[str, Any]:
         """Источники для экрана «Рекомендации»: ошибки конфигурации — для того, кто смотрит."""
         config = self.config()
-        stats = self.source_stats()
+        stats = self.source_stats(viewer or None)
         sources = []
         for name, adapter in self._adapters.items():
             ok, reason = adapter.available(viewer)
+            run = self._store.get_value(f"engine.source.{viewer}.{name}") or {}
+            if ok and run.get("error"):
+                reason = run["error"]
             sources.append(
                 {
                     "name": name,
@@ -511,6 +517,8 @@ class CandidateEngine:
                     "learnedWeight": round(self.learned_weight(stats.get(name)), 3),
                     "available": ok,
                     "reason": reason,
+                    "lastUpdated": run.get("lastUpdated"),
+                    "candidateCount": run.get("candidateCount", 0),
                     **stats.get(name, _empty_stats()),
                 }
             )
@@ -563,7 +571,7 @@ class CandidateEngine:
     async def recommend(self, username: str, limit: int) -> list[Scored]:
         """Лучшие `limit` кандидатов для пользователя (без записи в пул)."""
         config = self.config()
-        weights = self.weights()
+        weights = self.weights(username)
         seeds = await self.seeds(username)
         if seeds:
             top = max(s.weight for s in seeds)
@@ -577,11 +585,19 @@ class CandidateEngine:
             if not ok:
                 log.info("Движок (%s): %s пропущен — %s", username, SOURCE_TITLES.get(name, name), reason)
                 continue
+            run_key = f"engine.source.{username}.{name}"
             try:
                 found = await adapter.candidates(username, seeds)
-            except Exception:  # noqa: BLE001 — один источник не останавливает остальные
-                log.exception("Движок (%s): источник %s упал", username, name)
+            except Exception as exc:  # noqa: BLE001 — один источник не останавливает остальные
+                # Do not log upstream exceptions: request URLs may contain credentials.
+                from .octo import OctoError
+
+                reason = str(exc) if isinstance(exc, OctoError) else "Источник временно недоступен"
+                previous = self._store.get_value(run_key) or {}
+                self._store.set_value(run_key, {**previous, "error": reason})
+                log.warning("Движок (%s): источник %s недоступен", username, name)
                 continue
+            self._store.set_value(run_key, {"lastUpdated": self._clock(), "candidateCount": len(found)})
             log.info("Движок (%s): %s — %s кандидатов", username, SOURCE_TITLES.get(name, name), len(found))
             raw.extend(found)
         return await self._score(username, raw, weights, limit, float(config["newArtistShare"]))
@@ -593,23 +609,50 @@ class CandidateEngine:
         blocked = self._reco.user_blocked_keys(username) | {
             track_key(r["artist"], r["title"]) for r in self._store.query("SELECT artist, title FROM blocklist")
         }
-        taken = self._reco.pool_keys()
+        taken = self._reco.pool_keys() | set(snapshot.pool)
+        taken_ids: set[tuple[str, str]] = set()
+        for r in self._store.query("SELECT artist, title, status, state FROM requests WHERE title IS NOT NULL"):
+            if r["status"] in ACTIVE_STATUSES or r["status"] == "completed":
+                taken.add(track_key(r["artist"], r["title"]))
+                taken_ids.update(_identities(json.loads(r["state"]).get("recommendationIds", {})))
         penalized = self._penalized(username)
         grouped: dict[str, list[Candidate]] = defaultdict(list)
+        aliases: dict[tuple[str, str], str] = {}
         for c in raw:
             if unwanted_extras(c.title, c.seed_title):
                 continue
             key = track_key(c.artist, c.title)
-            if key in snapshot.library or key in taken or key in blocked:
+            if (
+                snapshot.find(c.artist, c.title, c.ids.get("isrc"))
+                or c.ids.get("mbid", "").lower() in snapshot.library_mbid
+                or key in taken
+                or key in blocked
+                or taken_ids.intersection(_identities(c.ids))
+            ):
                 continue
+            identities = [("key", key), *_identities(c.ids)]
+            matches = {aliases[i] for i in identities if i in aliases}
+            if matches:
+                key = sorted(matches)[0]
+                for other in matches - {key}:
+                    grouped[key].extend(grouped.pop(other))
+                    aliases = {i: key if target == other else target for i, target in aliases.items()}
+            for identity in identities:
+                aliases[identity] = key
             grouped[key].append(c)
         scored: list[Scored] = []
         for key, items in grouped.items():
             best_by_source: dict[str, float] = {}
             for c in items:
                 value = weights.get(c.source, 1.0) * max(0.0, min(1.0, c.similarity)) * c.seed_weight
-                best_by_source[c.source] = best_by_source.get(c.source, 0.0) + value
-            score = sum(best_by_source.values()) * MULTI_SOURCE_BONUS ** (len(best_by_source) - 1)
+                if c.source == "octo":
+                    best_by_source[c.source] = max(best_by_source.get(c.source, 0.0), value)
+                else:
+                    best_by_source[c.source] = best_by_source.get(c.source, 0.0) + value
+            # Octo aggregates overlapping upstreams: it must never add a corroboration bonus.
+            independent = {k: v for k, v in best_by_source.items() if k != "octo"}
+            score = sum(independent.values()) * MULTI_SOURCE_BONUS ** max(0, len(independent) - 1)
+            score = score if independent else best_by_source.get("octo", 0.0)
             first = max(items, key=lambda c: (c.album is not None, c.duration_ms is not None))
             akey = artist_key(first.artist)
             if akey in penalized:
@@ -618,7 +661,8 @@ class CandidateEngine:
             seed = max(seeded, key=lambda c: c.similarity * c.seed_weight).seed if seeded else None
             scored.append(
                 Scored(key, first.artist, first.title, first.album, first.duration_ms, first.cover_url,
-                       round(score, 5), sorted(best_by_source), akey not in snapshot.artists, seed)
+                       round(score, 5), sorted(best_by_source), akey not in snapshot.artists, seed,
+                       {k: v for c in items for k, v in c.ids.items()})
             )  # fmt: skip
         scored.sort(key=lambda s: -s.score)
         return _pick(scored, limit, new_share)
@@ -668,3 +712,7 @@ def _pick(scored: list[Scored], limit: int, new_share: float) -> list[Scored]:
     take(known, limit - len(result))
     take(new, limit - len(result))  # знакомых не хватило — добираем новыми
     return sorted(result, key=lambda s: -s.score)
+
+
+def _identities(ids: dict[str, str]) -> list[tuple[str, str]]:
+    return [(kind, value.strip().lower()) for kind, value in ids.items() if kind in ("isrc", "mbid") and value]

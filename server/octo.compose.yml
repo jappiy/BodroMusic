@@ -1,0 +1,73 @@
+# DSM project: octo. Standalone provider, no published ports or library mount.
+# Upstream release 2026.11.15, commit 274a2e703977e6718a99fac3a33225e2f0334e6d.
+services:
+  octo-init:
+    image: alpine:3.20
+    restart: "no"
+    network_mode: none
+    command:
+      - /bin/sh
+      - -ec
+      - mkdir -p /setup/config; chown 1027:100 /setup/config /setup/secrets.env /auth; chmod 700 /setup/config /auth; chmod 600 /setup/secrets.env
+    volumes:
+      - /volume1/docker/octo:/setup
+      - /volume1/docker/bodrod/secrets/octo:/auth
+  octo:
+    image: ghcr.io/winters27/octo:2026.11.15
+    container_name: octo
+    user: "1027:100"
+    depends_on:
+      octo-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    cpus: 1.0
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/downloads:size=16m,uid=1027,gid=100,mode=0700
+    env_file:
+      - /volume1/docker/octo/secrets.env
+    environment:
+      TZ: Europe/Moscow
+      ASPNETCORE_URLS: http://+:8080
+      Subsonic__Url: http://navidrome:4533
+      Subsonic__AutoDetectDownloadPath: "false"
+      Subsonic__DownloadOnStar: "false"
+      Subsonic__DownloadAlbumOnStar: "false"
+      Subsonic__DownloadAlbumOnSongStar: "false"
+      Subsonic__DownloadOnPlay: "false"
+      Subsonic__StarDownloadsForRequester: "false"
+      Subsonic__EnableExternalPlaylists: "false"
+      Subsonic__EnableSearchDiscovery: "false"
+      Subsonic__EnableSyncCatalog: "false"
+      Soulseek__BaseUrl: ""
+      Soulseek__ApiKey: ""
+      Lidarr__BaseUrl: ""
+      Lidarr__ApiKey: ""
+      Spotiflac__Enabled: "false"
+      Prefetch__Enabled: "false"
+      LibraryActions__Enabled: "false"
+      GeneratedPlaylists__Enabled: "false"
+      LastFm__EnableRadio: "true"
+      LastFm__EnablePersonalizedStations: "false"
+      LastFm__ExposeRadioAsPlaylists: "false"
+      LastFm__ExposeRadioAsStreams: "false"
+      RadioSources__YouTubeMusic: "false"
+      RadioSources__ListenBrainz: "true"
+      RadioSources__SoundsAlike: "false"
+      RadioSources__LearnFromListening: "false"
+    volumes:
+      - /volume1/docker/octo/config:/app/config
+    networks:
+      - bodromusic_default
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+networks:
+  bodromusic_default:
+    external: true

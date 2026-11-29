@@ -249,6 +249,8 @@ class Settings:
     engine_new_artist_share: float = 0.5
     engine_seed_half_life_days: float = 90.0
     engine_max_seeds: int = 60
+    octo_url: str | None = None
+    octo_credentials_file: str | None = None
     """ListenBrainz: токен (LB Radio) и пользователи Navidrome → имя в LB (плейлисты Weekly Exploration / Jams)."""
     listenbrainz_token: str | None = None
     listenbrainz_users: dict[str, str] = field(default_factory=dict)
@@ -426,6 +428,8 @@ class Settings:
             engine_new_artist_share=float(_opt("ENGINE_NEW_ARTIST_SHARE") or 0.5),
             engine_seed_half_life_days=float(_opt("ENGINE_SEED_HALF_LIFE_DAYS") or 90),
             engine_max_seeds=_int("ENGINE_MAX_SEEDS", 60),
+            octo_url=_opt("OCTO_URL"),
+            octo_credentials_file=_opt("OCTO_CREDENTIALS_FILE"),
             listenbrainz_token=_secret("LISTENBRAINZ_TOKEN", os.path.join(SECRETS_DIR, "listenbrainz_token")),
             listenbrainz_users=_pairs("LISTENBRAINZ_USERS"),
             charts=_list("CHARTS", ()),
