@@ -24,7 +24,6 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 768m
-    cpus: 1.0
     tmpfs:
       - /tmp:size=64m,mode=1777
       - /app/downloads:size=16m,uid=1027,gid=100,mode=0700

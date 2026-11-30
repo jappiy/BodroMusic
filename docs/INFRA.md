@@ -336,9 +336,14 @@ NAS 2026-10-26, «Остановить» → «Создать» — за вла�
 7. **Внешний доступ:** через встроенный reverse proxy DSM с Let's Encrypt на DDNS. Порты 4533 и 8790 на роутере не открывать.
 8. **Порт 50300 на Keenetic** для slskd: проверить проброс, без него меньше пиров и хуже поиск.
 
-## Octo — подготовка 2026-11-29 (055)
+## Octo — установлен 2026-11-29, проверен 2026-11-30 (055)
 
-На NAS подготовлены `/volume1/docker/octo/docker-compose.yml`, `secrets.env` и каталог секретов
-`/volume1/docker/bodrod/secrets/octo`. Запуск контейнера пока не подтверждён: требуется повторный вход DSM.
-Параметры и порядок установки — [DEPLOY](DEPLOY.md#octo). Новых портов наружу и тома медиатеки у Octo нет.
-Код bodrod 0.28.0 подготовлен локально; установка на NAS пока не выполнена. База bodrod/анализатора не меняется.
+Octo `ghcr.io/winters27/octo:2026.11.15` работает в отдельном проекте, без внешних портов и тома музыки.
+Файлы: `/volume1/docker/octo/docker-compose.yml`, `secrets.env`, persistent `config/`;
+личные token/salt bodrod — `/volume1/docker/bodrod/secrets/octo`, отдельный writable `/octo-secrets`.
+Параметры и процедура — [DEPLOY](DEPLOY.md#octo), конфигурация — [compose](../server/octo.compose.yml).
+Ядро NAS не поддерживает NanoCPUs, поэтому `cpus` удалён; лимит памяти 768m сохранён.
+bodrod 0.28.0 установлен локальной пересборкой 2026-11-29, health подтверждён 2026-11-30.
+В live YAML bodrod установлен `pull_policy: build`; extra_env содержит OCTO_URL/OCTO_CREDENTIALS_FILE.
+База bodrod и версия/база анализатора не менялись. Container Manager не перезапускался агентом.
+Внутренний metadata smoke-тест: Octo HTTP 200, status ok, 30 кандидатов от одного семени Navidrome.
