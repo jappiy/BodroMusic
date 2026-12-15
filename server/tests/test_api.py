@@ -1,3 +1,5 @@
+from unittest.mock import AsyncMock
+
 from fastapi.testclient import TestClient
 
 from bodrod.clients.navidrome import Credentials
@@ -16,6 +18,26 @@ def make_client(world: FakeWorld, tmp_path) -> TestClient:
 def auth(user: str = "vasya", password: str = "secret") -> dict[str, str]:
     creds = Credentials.from_password(user, password)
     return {"X-Subsonic-User": creds.username, "X-Subsonic-Token": creds.token, "X-Subsonic-Salt": creds.salt}
+
+
+def test_microphone_recognition(tmp_path, monkeypatch):
+    send = AsyncMock(return_value={"track": {"subtitle": "Artist", "title": "Song"}})
+    monkeypatch.setattr("bodrod.recognition.Shazam.send_recognize_request_v2", send)
+    path = "/api/v1/recognize"
+    headers = {**auth(), "Content-Type": "application/octet-stream"}
+    clip = bytes(256000)
+    with make_client(FakeWorld(), tmp_path) as client:
+        assert client.post(path).status_code == 401
+        assert client.post(path, headers=auth()).status_code == 415
+        assert client.post(path, headers=headers, content=clip[:-1]).status_code == 400
+        assert client.post(path, headers=headers, content=clip + b"x").status_code == 413
+        send.assert_not_called()
+        response = client.post(path, headers=headers, content=clip)
+        assert response.json() == {"artist": "Artist", "title": "Song"}
+        send.return_value = {"matches": []}
+        assert client.post(path, headers=headers, content=clip).json() == {}
+        send.side_effect = TimeoutError
+        assert client.post(path, headers=headers, content=clip).status_code == 504
 
 
 def test_requires_navidrome_credentials(tmp_path):

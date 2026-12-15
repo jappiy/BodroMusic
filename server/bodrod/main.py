@@ -15,7 +15,7 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 
-from . import __version__
+from . import __version__, recognition
 from .cleanup import CleanupError, CleanupService, _remap
 from .clients.lidarr import LidarrClient
 from .clients.navidrome import Credentials, NavidromeClient
@@ -578,6 +578,15 @@ def create_app(services: Services | None = None, run_worker: bool = True) -> Fas
             wave=svc.wave is not None,
             likes_import=svc.likes is not None,
         )
+
+    recognition_slots = asyncio.Semaphore(2)
+
+    @app.post("/api/v1/recognize")
+    async def recognize(request: Request, user: User) -> dict[str, str]:
+        if recognition_slots.locked():
+            raise HTTPException(429)
+        async with recognition_slots:
+            return await recognition.identify(request)
 
     @app.get("/api/v1/discover", response_model=DiscoverResponse, response_model_by_alias=True)
     async def discover(
