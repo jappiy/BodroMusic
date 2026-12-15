@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -79,6 +80,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -246,7 +248,13 @@ fun FullPlayerScreen(
             } else {
                 val screenHeight = maxHeight
                 val list = rememberLazyListState()
-                LazyColumn(Modifier.fillMaxSize().nestedScroll(collapseOnPull).testTag("player-scroll"), state = list) {
+                val density = LocalDensity.current
+                var miniBarHeight by remember(density) { mutableStateOf(0.dp) }
+                LazyColumn(
+                    Modifier.fillMaxSize().nestedScroll(collapseOnPull).testTag("player-scroll"),
+                    state = list,
+                    contentPadding = PaddingValues(bottom = miniBarHeight),
+                ) {
                     // Основной блок — на высоту экрана (блоки распределены по ней); ниже — похожие, популярные, плейлисты.
                     item(key = "main") {
                         Column(
@@ -267,7 +275,9 @@ fun FullPlayerScreen(
                     visible = mainGone,
                     enter = fadeIn() + slideInVertically { it },
                     exit = fadeOut() + slideOutVertically { it },
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged {
+                        miniBarHeight = with(density) { it.height.toDp() }
+                    },
                 ) {
                     PlayerMiniBar(state, palette, onTogglePlay = viewModel::togglePlay)
                 }
