@@ -606,6 +606,8 @@ class CandidateEngine:
         # Sources are independent. Fetch them concurrently so a slow catalog cannot block
         # ListenBrainz or Octo; the per-source deadline bounds the whole fetch, not one HTTP call.
         groups = await asyncio.gather(*(fetch_source(name, adapter) for name, adapter in self._adapters.items()))
+        if limit <= 0:
+            return []
         raw = [candidate for group in groups for candidate in group]
         return await self._score(username, raw, weights, limit, float(config["newArtistShare"]))
 

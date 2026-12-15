@@ -37,6 +37,7 @@ from ..config import Settings
 from ..db import Store
 from ..navidrome_db import NavidromeDb
 from ..placement import Tags, choose_destination, relative_path
+from .engine import RUN_KEY
 from .library import LibraryIndex
 from .store import DAY_MS, RecoStore
 
@@ -95,6 +96,7 @@ class PoolService:
         self._library = library
         self._clock = clock
         self._lock = asyncio.Lock()
+        self._refilling: set[str] = set()
         self._wakeup = asyncio.Event()
         """Пополнение из движка кандидатов (задача 3): `async (user, сколько) -> поставлено`."""
         self.engine_refill: Callable[[str, int], Any] | None = None
@@ -616,23 +618,38 @@ class PoolService:
             await self._settle(int(r["track_id"]))
 
     async def refill(self, username: str, force: bool = False) -> int:
-        """Раз в сутки, если в пуле меньше `POOL_REFILL_BELOW`: сначала из резерва, затем — движок кандидатов."""
+        """Ручной и плановый запуски одного пользователя не должны занимать одни и те же места."""
+        if username in self._refilling:
+            return 0
+        self._refilling.add(username)
+        try:
+            return await self._refill(username, force)
+        finally:
+            self._refilling.discard(username)
+
+    async def _refill(self, username: str, force: bool) -> int:
         s = self._settings
         key = f"pool.refill.{username}"
-        last = int(self._store.get_value(key) or 0)
+        # Старые отметки обслуживания пула могли появиться без единого запроса к источникам.
+        if self.engine_refill is not None:
+            last = (self._store.get_value(RUN_KEY.format(user=username)) or {}).get("at", 0)
+        else:
+            last = int(self._store.get_value(key) or 0)
         if not force and self._clock() - last < REFILL_EVERY_MS:
             return 0
         counts = self.counts(username)
         active = sum(counts.get(st, 0) for st in ("in_pool", "queued", "downloading"))
-        if active >= s.pool_refill_below and not force:
-            self._store.set_value(key, self._clock())
-            return 0
-        want = max(0, s.pool_size - active)
-        moved = await self._from_reserve(username, want)
+        want = max(0, s.pool_size - active) if force or active < s.pool_refill_below else 0
+        moved = 0
         queued = 0
-        if want - moved > 0 and self.engine_refill is not None:
+        if self.engine_refill is not None:
+            # Даже одно свободное место доступно движку. При нуле обновляем только статистику.
+            moved = await self._from_reserve(username, want // 2)
             queued = int(await self.engine_refill(username, want - moved) or 0)
-        self._store.set_value(key, self._clock())
+        if moved + queued < want:
+            moved += await self._from_reserve(username, want - moved - queued)
+        if self.engine_refill is None:
+            self._store.set_value(key, self._clock())
         if moved:
             await self._scan()
         log.info("Пул (%s): пополнение — из резерва %s, в очередь загрузки %s", username, moved, queued)

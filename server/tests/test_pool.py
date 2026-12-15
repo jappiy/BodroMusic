@@ -6,6 +6,7 @@ from pathlib import Path
 
 from bodrod.clients.navidrome import NavidromeClient
 from bodrod.db import Store
+from bodrod.reco.engine import Candidate, CandidateEngine
 from bodrod.reco.keys import track_key
 from bodrod.reco.library import LibraryIndex
 from bodrod.reco.pool import CHARTS_OWNER, PoolService
@@ -77,6 +78,81 @@ def test_refill_moves_best_reserve_tracks_into_discovery(tmp_path: Path) -> None
     # Через сутки пул ещё полон (3 ≥ 2) — не пополняется.
     clock.now += DAY_MS
     assert asyncio.run(pool.refill("vasya")) == 0
+
+
+def test_full_pool_polls_sources_daily_and_manually_without_downloads(tmp_path: Path) -> None:
+    pool, reco, store, settings, clock, _ = make(tmp_path)
+    for n in range(3):
+        in_pool(pool, reco, settings, "vasya", n)
+    store.set_value("pool.refill.vasya", clock.now)
+    calls = []
+
+    class Source:
+        def __init__(self, name):
+            self.name = name
+
+        def available(self, user):
+            return True, None
+
+        async def candidates(self, user, seeds):
+            calls.append(self.name)
+            return [Candidate("A", "B", self.name, 0.9)]
+
+    sources = [Source("listenbrainz"), Source("octo")]
+    engine = CandidateEngine(store, reco, settings, pool._library, None, sources, clock=clock)
+
+    async def enqueue(user, item):
+        raise AssertionError("Пул полон")
+
+    async def refill(user, count):
+        assert count == 0
+        return await engine.refill(user, count, enqueue)
+
+    pool.engine_refill = refill
+    for force, expected in [(False, 1), (False, 1), (True, 2), (False, 3)]:
+        if expected == 3:
+            clock.now += DAY_MS
+        assert asyncio.run(pool.refill("vasya", force)) == 0
+        assert calls == ["listenbrainz", "octo"] * expected
+        for source in engine.describe("vasya")["sources"]:
+            assert source["lastUpdated"] == clock.now
+            assert source["candidateCount"] == 1 and source["suggested"] == 0
+    assert pool.counts("vasya") == {"in_pool": 3}
+
+
+def test_refill_shares_capacity_and_uses_reserve_for_shortfall(tmp_path: Path) -> None:
+    pool, reco, _, settings, _, _ = make(tmp_path)
+    for n in range(6):
+        reserve_track(reco, settings, "vasya", n)
+    limits = []
+
+    async def refill(user, count):
+        limits.append(count)
+        assert await pool.refill(user, force=True) == 0
+        assert await pool.enqueue(user, "A", "B", source="octo")
+        return 1
+
+    pool.engine_refill = refill
+    assert asyncio.run(pool.refill("vasya")) == 3
+    assert limits == [2]
+    assert pool.counts("vasya") == {"in_pool": 2, "queued": 1, "candidate": 4}
+
+
+def test_threshold_only_limits_downloads_and_one_free_slot_goes_to_engine(tmp_path: Path) -> None:
+    pool, reco, _, settings, _, _ = make(tmp_path)
+    for n in range(2):
+        in_pool(pool, reco, settings, "vasya", n)
+    reserve_track(reco, settings, "vasya", 3)
+    limits = []
+
+    async def refill(user, count):
+        limits.append(count)
+        return 0
+
+    pool.engine_refill = refill
+    assert asyncio.run(pool.refill("vasya")) == 0
+    assert asyncio.run(pool.refill("vasya", force=True)) == 1
+    assert limits == [0, 1]
 
 
 def test_like_promotes_into_library_and_records_replacement(tmp_path: Path) -> None:
