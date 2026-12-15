@@ -1,5 +1,10 @@
 # BodroMusic — резюме проекта для передачи
 
+2026-12-15 ([062](history/062-chart-songs-share.md)) — app 0.34.0. Карточки песен и даты в «Чартах»,
+повторное нажатие вкладки открывает её корень, отправка из плеера со ссылкой на поиск Яндекс Музыки.
+206 модульных тестов, Android CI с эмулятором и Release прошли. Источники подборок — [PLAN](PLAN.md).
+На телефоне отправка и данные NAS не проверялись.
+
 2026-12-15 ([061](history/061-player-bottom-padding.md)) — app 0.33.1 учитывает высоту мини-плеера при прокрутке настроек.
 Android CI и Release прошли, локально 51 тест приложения. Оба опубликованных APK скачаны и проверены.
 
@@ -34,12 +39,12 @@ Last.fm требует Pro для методов рекомендаций (HTTP 
 
 - Репозиторий: `jappiy/BodroMusic` (раньше назывался `invest`, переименован).
 - Рабочая ветка: **`claude/new-session-fi1p6v`** — весь код здесь, в основную ветку **не слит**, PR не открыт.
-- Текущая версия приложения: **0.33.1** (`versionCode 37`), задаётся в `app/build.gradle.kts`.
+- Текущая версия приложения: **0.34.0** (`versionCode 38`), задаётся в `app/build.gradle.kts`.
   Версия сервиса загрузок bodrod: **0.30.1** (`server/bodrod/__init__.py`, `server/pyproject.toml`);
   установлен на NAS 2026-12-15, health подтверждён. Octo **2026.11.15** установлен и проверен.
   Воркер анализа звучания: **0.3.1** (`analyzer/`; на NAS — 0.3.0).
-- Последний предварительный релиз с APK: https://github.com/jappiy/BodroMusic/releases/tag/v0.33.1
-  (`BodroMusic-0.33.1.apk` и `BodroMusic-0.33.1-debug.apk`). Оба APK в `dist/`, SHA-256 файлов и штатная подпись проверены.
+- Последний предварительный релиз с APK: https://github.com/jappiy/BodroMusic/releases/tag/v0.34.0
+  (`BodroMusic-0.34.0.apk` и `BodroMusic-0.34.0-debug.apk`). Оба APK в `dist/`, SHA-256 вычислены, штатная подпись проверена.
 - Эталоны владельца (скриншоты и видео Яндекс Музыки): `docs/refs/<дата>/`.
 - Установка bodrod и анализатора на NAS — только по [`docs/DEPLOY.md`](DEPLOY.md): образ `bodrod:local` собирается
   на NAS из скопированной папки, теги GHCR в YAML не пишутся.
@@ -190,9 +195,9 @@ ffmpeg (любые форматы, 120 с трека), анализ — в до�
 Если release падает, а debug нет, — смотреть правила в `app/proguard-rules.pro`.
 
 ### Тесты
-- Unit: **204** — `core:subsonic` 55, `core:domain` 85 (в т. ч. `StyleArtistsTest`, `TrackWavePlannerTest`, `ListenRulesTest`,
+- Unit: **206** — `core:subsonic` 55, `core:domain` 85 (в т. ч. `StyleArtistsTest`, `TrackWavePlannerTest`, `ListenRulesTest`,
   `WaveSkipRulesTest`, `PoolMixerTest`, `SoundArrangerTest`), `core:downloads` 13,
-  `app` 51 (в т. ч. `ContrastTest`; Robolectric + Room in-memory + MockWebServer + Turbine/MockK).
+  `app` 53 (в т. ч. `ContrastTest`; Robolectric + Room in-memory + MockWebServer + Turbine/MockK).
 - Воркер анализа (`analyzer/tests`): 11 — цикл воркера без Essentia, NaN/inf → null, ошибка трека не останавливает пачку;
   дочерний процесс (краш, зависание, перезапуск); декодирование ffmpeg (3 теста, без ffmpeg пропускаются — идут в CI).
 - Сервер (`server/tests`, pytest): **260** (задание 044 — `test_likes_import.py`, `test_images.py`, пачка заявок в
@@ -532,6 +537,7 @@ ffmpeg (любые форматы, 120 с трека), анализ — в до�
 | 058 | 2026-12-15 | Публикация в GitHub и обновление NAS, проверка версии и файлов | bodrod 0.30.0 | [058-bodrod-publish.md](history/058-bodrod-publish.md) |
 | 059 | 2026-12-15 | Диагностика нулей ListenBrainz и Octo при полном пуле | bodrod 0.30.0 | [059-refill-diagnostics.md](history/059-refill-diagnostics.md) |
 | 060 | 2026-12-15 | Опрос источников при полном пуле, лимит 300, подтверждены рекомендации ListenBrainz и Octo | bodrod 0.30.1 | [060-pool-sources.md](history/060-pool-sources.md) |
+| 062 | 2026-12-15 | Карточки песен, повторный выбор вкладки, проверка «На пробу», отправка из плеера | app 0.34.0, CI и оба APK проверены | [062-chart-songs-share.md](history/062-chart-songs-share.md) |
 | 061 | 2026-12-15 | Прокрутка вариантов качества звука выше мини-плеера | app 0.33.1, CI и оба APK проверены | [061-player-bottom-padding.md](history/061-player-bottom-padding.md) |
 
 ## 11. Продолжение на компьютере владельца (Windows, папка `C:\Projects\BodroMusic`)

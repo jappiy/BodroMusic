@@ -25,7 +25,11 @@
 - `sync`: `SyncWorker` (скробблы + реакции), `SyncScheduler`.
 - `data/offline`: `OfflineStore` (скачанные лайки в `files/offline/<accountId>/<songId>`), `OfflineSyncWorker`, `OfflineScheduler` (настройка «Скачивать понравившиеся треки», только Wi-Fi).
 - `playback`: `PlaybackService` (`MediaLibraryService`), `PlayerConnection` (MediaController → `StateFlow`), `QueuePersister`, `WaveQueueManager`, `ScrobbleController`, `StreamDataSourceFactory` (ResolvingDataSource + SimpleCache, `prefetch`), `StreamPrefetcher` (начало следующих треков в кэш), `SleepTimerController`.
-- `ui`: тема, компоненты, экраны (Главная, Коллекция, Поиск, Настройки, Плеер, Волна, Альбом, Исполнитель, Плейлист, Логи, История версий…).
+- `ui`: тема, компоненты, экраны (Главная, Чарты, Коллекция, Поиск, Настройки, Плеер, Альбом, Исполнитель, Плейлист, Логи, История версий…).
+
+Вкладка «Чарты» и сетки песен используют общий `ChartsTabViewModel` в области `ChartsRoute`.
+`LibraryRepository` собирает треки из подборок Subsonic, `Song.created` и `Song.played` задают порядок.
+К последним прослушиваниям добавляется история активной учётной записи из `HistoryRepository`.
 
 ## Схема Room (все таблицы с `accountId`; версия 3 с app 0.30.0, автомиграции 1→2→3)
 
