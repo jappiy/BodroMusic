@@ -10,7 +10,7 @@
 | Код на ПК (источник) | `C:\Projects\BodroMusic\server`, `C:\Projects\BodroMusic\analyzer` |
 | Код на NAS (из него сборка) | `\\192.168.1.113\docker\bodrod\src\server`, `...\src\analyzer` (= `/volume1/docker/bodrod/src/...`) |
 | Как собирается | `server/Dockerfile.nas`, `analyzer/Dockerfile.nas`: база + код из папки, **интернет не нужен** |
-| База (зависимости) | `ghcr.io/jappiy/bodromusic-server:9f5de2f`, `ghcr.io/jappiy/bodromusic-analyzer:0016967` — уже лежат на NAS, не удалять |
+| База (зависимости) | `ghcr.io/jappiy/bodromusic-server:edcf93c`, `ghcr.io/jappiy/bodromusic-analyzer:0016967` — уже лежат на NAS, не удалять |
 | Итоговые образы | `bodrod:local`, `bodro-analyzer:local` — тег всегда один |
 | Проект Container Manager | `bodrod`, путь `/volume1/docker/bodrod` |
 

@@ -365,3 +365,10 @@ bodrod 0.28.0 установлен локальной пересборкой 202
 В live YAML bodrod установлен `pull_policy: build`; extra_env содержит OCTO_URL/OCTO_CREDENTIALS_FILE.
 База bodrod и версия/база анализатора не менялись. Container Manager не перезапускался агентом.
 Внутренний metadata smoke-тест: Octo HTTP 200, status ok, 30 кандидатов от одного семени Navidrome.
+
+### Распознавание песен, 2026-12-15
+
+На NAS установлен bodrod 0.31.0, `bodrod:local` пересобран из папки проекта на новой базе
+`ghcr.io/jappiy/bodromusic-server:edcf93c` с ShazamIO 0.9.0. Health и распознавание примера
+внутри контейнера проверены. Для распознавания нужен исходящий HTTPS к Shazam.
+YAML, тома, переменные и анализатор не менялись.

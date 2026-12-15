@@ -82,8 +82,11 @@ internal fun RecognitionDialog(discover: DiscoverViewModel, onDismiss: () -> Uni
             Column {
                 if (active) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 16.dp))
                 Text(
-                    if (song == null) stringResource(message)
-                    else stringResource(R.string.recognize_match, song.title.orEmpty(), song.artist.orEmpty()),
+                    if (song == null) {
+                        stringResource(message)
+                    } else {
+                        stringResource(R.string.recognize_match, song.title.orEmpty(), song.artist.orEmpty())
+                    },
                 )
             }
         },
