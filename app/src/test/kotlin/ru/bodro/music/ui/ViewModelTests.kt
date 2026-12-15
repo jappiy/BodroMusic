@@ -27,10 +27,12 @@ import ru.bodro.music.core.subsonic.SubsonicClient
 import ru.bodro.music.core.subsonic.SubsonicError
 import ru.bodro.music.core.subsonic.SubsonicException
 import ru.bodro.music.data.account.AccountRepository
+import ru.bodro.music.data.repository.HistoryRepository
 import ru.bodro.music.data.repository.HomeData
 import ru.bodro.music.data.repository.LibraryRepository
 import ru.bodro.music.data.repository.PlaylistRepository
 import ru.bodro.music.data.repository.SearchHistoryRepository
+import ru.bodro.music.data.repository.orderedChartSongs
 import ru.bodro.music.ui.components.LoadState
 import ru.bodro.music.ui.screens.charts.ChartsTabViewModel
 import ru.bodro.music.ui.screens.login.LoginViewModel
@@ -102,14 +104,32 @@ class ViewModelTests {
     // region Вкладка «Чарты» (подборки, бывшие на главной)
 
     @Test
+    fun `recent songs keep only the latest play and omit unplayed album tracks`() {
+        val old = Song("1", "First", played = "2026-01-01T10:00:00Z")
+        val next = Song("2", "Second", played = "2026-01-02T10:00:00Z")
+        val last = old.copy(played = "2026-01-03T10:00:00Z")
+        val songs = listOf(old, next, Song("3", "Other"), last)
+        assertEquals(listOf(last, next), orderedChartSongs(songs, newest = false))
+    }
+
+    @Test
+    fun `new songs use track timestamps across offsets and leave missing dates last`() {
+        val old = Song("1", "First", created = "2026-01-02T01:00:00+03:00")
+        val next = Song("2", "Second", created = "2026-01-01T23:00:00Z")
+        val unknown = Song("3", "Other")
+        assertEquals(listOf(next, old, unknown), orderedChartSongs(listOf(unknown, old, next), newest = true))
+    }
+
+    @Test
     fun `charts tab loads content and maps errors`() = runTest(main.dispatcher) {
         coEvery { library.home() } throws SubsonicException(SubsonicError.Api(40, "Wrong"))
         val charts = mockk<ru.bodro.music.data.reco.ChartsRepository> { coEvery { home() } returns emptyList() }
-        val vm = ChartsTabViewModel(library, charts)
+        val plays = mockk<HistoryRepository> { every { observeRecentSongs(any()) } returns flowOf(emptyList()) }
+        val vm = ChartsTabViewModel(library, charts, plays)
         advanceUntilIdle()
         assertEquals(R.string.error_wrong_credentials, (vm.state.value as LoadState.Error).error.message)
 
-        val data = HomeData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        val data = HomeData(emptyList(), emptyList(), emptyList(), emptyList())
         coEvery { library.home() } returns data
         vm.load()
         advanceUntilIdle()

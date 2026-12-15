@@ -1,7 +1,9 @@
 package ru.bodro.music.data.repository
 
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
@@ -25,16 +27,14 @@ import ru.bodro.music.di.Clock
 
 data class HomeData(
     val starredSongs: List<Song>,
-    val newestAlbums: List<Album>,
-    val recentAlbums: List<Album>,
-    val randomArtists: List<Artist>,
+    val newestSongs: List<Song>,
+    val recentSongs: List<Song>,
     val playlists: List<Playlist>,
 ) {
     val isEmpty: Boolean
         get() = starredSongs.isEmpty() &&
-            newestAlbums.isEmpty() &&
-            recentAlbums.isEmpty() &&
-            randomArtists.isEmpty() &&
+            newestSongs.isEmpty() &&
+            recentSongs.isEmpty() &&
             playlists.isEmpty()
 }
 
@@ -106,18 +106,35 @@ class LibraryRepository @Inject constructor(
 
     suspend fun home(): HomeData = coroutineScope {
         val starred = async { starred() }
-        val newest = async { client.getAlbumList2(AlbumListType.Newest, size = 20) }
-        val recent = async { client.getAlbumList2(AlbumListType.Recent, size = 20) }
-        val artists = async { artists().shuffled().take(20) }
+        val newest = async { chartSongs(AlbumListType.Newest) }
+        val recent = async { chartSongs(AlbumListType.Recent) }
         val me = connection.activeAccount?.username.orEmpty()
         val playlists = async { client.getPlaylists().filter { it.accessFor(me) != ru.bodro.music.core.model.PlaylistAccess.Hidden } }
         HomeData(
             starredSongs = starred.await().songs.take(30),
-            newestAlbums = newest.await().visible(),
-            recentAlbums = recent.await().visible(),
-            randomArtists = artists.await(),
+            newestSongs = newest.await(),
+            recentSongs = recent.await(),
             playlists = playlists.await(),
         )
+    }
+
+    // Subsonic выдаёт подборки альбомами. Ограничиваем число одновременных запросов к NAS.
+    private suspend fun chartSongs(type: AlbumListType): List<Song> = coroutineScope {
+        val albums = client.getAlbumList2(type, size = 20).visible()
+        val songs = albums.chunked(4).flatMap { batch ->
+            batch.map { item ->
+                async {
+                    try {
+                        album(item.id).songs
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
+            }.map { it.await() }.flatten()
+        }
+        orderedChartSongs(songs.visible(), type == AlbumListType.Newest)
     }
 
     suspend fun starred(): Starred {
@@ -265,3 +282,13 @@ class LibraryRepository @Inject constructor(
         private const val TTL_MS = 10 * 60 * 1000L
     }
 }
+
+internal fun orderedChartSongs(songs: List<Song>, newest: Boolean): List<Song> = songs
+    .mapNotNull { song ->
+        val raw = if (newest) song.created else song.played
+        val time = raw?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        if (!newest && time == null) null else song to time
+    }
+    .sortedByDescending { it.second }
+    .map { it.first }
+    .distinctBy { it.id }

@@ -55,8 +55,6 @@ interface Navigator {
 
     fun openGenre(name: String)
 
-    fun openWave()
-
     fun openPlayer()
 
     fun openLogs()

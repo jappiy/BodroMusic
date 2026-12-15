@@ -28,6 +28,8 @@ data class Song(
     val starred: Boolean = false,
     val userRating: Int? = null,
     val playCount: Long? = null,
+    val created: String? = null,
+    val played: String? = null,
 ) {
     val durationMs: Long get() = duration * 1000L
     val isDislikedOnServer: Boolean get() = userRating == DISLIKE_RATING

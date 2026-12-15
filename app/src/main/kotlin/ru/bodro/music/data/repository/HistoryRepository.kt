@@ -1,5 +1,6 @@
 package ru.bodro.music.data.repository
 
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -98,7 +99,9 @@ class HistoryRepository @Inject constructor(
     fun observeRecentSongs(limit: Int = 30): Flow<List<Song>> = connection.session.flatMapLatest { session ->
         val id = (session as? SessionState.Active)?.account?.id ?: return@flatMapLatest flowOf(emptyList())
         dao.observeRecent(id, limit * 3).map { rows ->
-            rows.distinctBy { it.songId }.take(limit).mapNotNull { AppJson.decodeSong(it.songJson) }
+            rows.distinctBy { it.songId }.take(limit).mapNotNull {
+                AppJson.decodeSong(it.songJson)?.copy(played = Instant.ofEpochMilli(it.playedAt).toString())
+            }
         }
     }
 

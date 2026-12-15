@@ -16,6 +16,11 @@ import androidx.compose.ui.graphics.Color
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import ru.bodro.music.ui.theme.BodroCoral
+import ru.bodro.music.ui.theme.BodroOrange
+import ru.bodro.music.ui.theme.BodroViolet
+import ru.bodro.music.ui.theme.BodroYellow
+import ru.bodro.music.ui.theme.LocalPlayerColors
 
 /**
  * Анимированное размытое цветное «облако» (как на экране «Моей волны»). Рисуется радиальными
@@ -65,5 +70,17 @@ fun WaveBackground(colors: List<Color>, modifier: Modifier = Modifier, animate: 
                 center = Offset(cx, cy),
             )
         }
+    }
+}
+
+@Composable
+fun waveColors(): List<Color> {
+    val player = LocalPlayerColors.current
+    return if (player !=
+        null
+    ) {
+        listOf(player.accent, BodroOrange, player.background, BodroViolet)
+    } else {
+        listOf(BodroYellow, BodroOrange, BodroCoral, BodroViolet)
     }
 }

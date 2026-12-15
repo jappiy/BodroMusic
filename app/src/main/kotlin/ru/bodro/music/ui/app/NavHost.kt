@@ -3,7 +3,9 @@ package ru.bodro.music.ui.app
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -13,6 +15,7 @@ import ru.bodro.music.data.repository.AlbumSort
 import ru.bodro.music.ui.screens.album.AlbumScreen
 import ru.bodro.music.ui.screens.artist.ArtistScreen
 import ru.bodro.music.ui.screens.charts.ChartScreen
+import ru.bodro.music.ui.screens.charts.ChartSongsScreen
 import ru.bodro.music.ui.screens.charts.ChartsSettingsScreen
 import ru.bodro.music.ui.screens.charts.ChartsTabScreen
 import ru.bodro.music.ui.screens.collection.CollectionScreen
@@ -46,7 +49,6 @@ import ru.bodro.music.ui.screens.settings.SettingsScreen
 import ru.bodro.music.ui.screens.settings.SourcesScreen
 import ru.bodro.music.ui.screens.settings.VersionsScreen
 import ru.bodro.music.ui.screens.settings.WaveSettingsScreen
-import ru.bodro.music.ui.screens.wave.WaveScreen
 
 @Composable
 fun BodroNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
@@ -73,10 +75,8 @@ fun BodroNavHost(navController: NavHostController, modifier: Modifier = Modifier
         // Всё, что раньше было на главной под волной: чарты, избранное, недавнее, исполнители, плейлисты.
         composable<ChartsRoute> {
             ChartsTabScreen(
-                onOpenWave = { navController.navigate(WaveRoute) },
-                onShowAllAlbums = { sort -> navController.navigate(AlbumsRoute(sort.name)) },
+                onShowSongs = { navController.navigate(ChartSongsRoute(it)) },
                 onShowLiked = { navController.navigate(LikedRoute) },
-                onShowArtists = { navController.navigate(ArtistsRoute) },
                 onShowPlaylists = { navController.navigate(PlaylistsRoute) },
                 onOpenChart = { navController.navigate(ChartRoute(it.id, it.title)) },
             )
@@ -118,7 +118,10 @@ fun BodroNavHost(navController: NavHostController, modifier: Modifier = Modifier
         composable<ArtistRoute> { ArtistScreen(onBack = back) }
         composable<PlaylistRoute> { PlaylistScreen(onBack = back) }
         composable<GenreRoute> { GenreScreen(onBack = back) }
-        composable<WaveRoute> { WaveScreen(onBack = back) }
+        composable<ChartSongsRoute> { entry ->
+            val owner = remember(entry) { navController.getBackStackEntry(ChartsRoute) }
+            ChartSongsScreen(entry.toRoute<ChartSongsRoute>().newest, back, hiltViewModel(owner))
+        }
         composable<LikedRoute> { LikedScreen(onBack = back) }
         composable<PlaylistsRoute> { PlaylistsScreen(onBack = back) }
         composable<ArtistsRoute> { ArtistsScreen(onBack = back, starredOnly = false) }

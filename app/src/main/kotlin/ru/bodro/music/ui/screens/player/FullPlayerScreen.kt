@@ -1,5 +1,7 @@
 package ru.bodro.music.ui.screens.player
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -81,6 +84,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -141,6 +145,7 @@ fun FullPlayerScreen(
     val poolIds by viewModel.poolSongIds.collectAsStateWithLifecycle()
     val lyricsAvailability by viewModel.lyricsAvailability.collectAsStateWithLifecycle()
     val song = state.currentSong ?: return
+    val context = LocalContext.current
     val actions = LocalAppActions.current
     val colors = LocalPlayerColors.current
     val background = colors?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -194,6 +199,16 @@ fun FullPlayerScreen(
                     state,
                     palette,
                     onCollapse = onCollapse,
+                    onShare = {
+                        val artist = song.artist?.takeIf { it.isNotBlank() }
+                        val label = artist?.let { context.getString(R.string.share_track_text, it, song.title) } ?: song.title
+                        val query = Uri.encode(listOfNotNull(artist, song.title).joinToString(" "))
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, "$label\nhttps://music.yandex.ru/search?text=$query")
+                        }
+                        context.startActivity(Intent.createChooser(send, context.getString(R.string.share_track)))
+                    },
                     onSleep = { sheet = PlayerSheet.Sleep },
                     onWave = { actions.startTrackWave(song) },
                     onSongActions = { actions.showSongMenu(song) },
@@ -432,6 +447,7 @@ private fun PlayerHeader(
     state: PlayerUiState,
     palette: PlayerPalette,
     onCollapse: () -> Unit,
+    onShare: () -> Unit,
     onSleep: () -> Unit,
     onWave: () -> Unit,
     onSongActions: () -> Unit,
@@ -441,6 +457,9 @@ private fun PlayerHeader(
     Row(Modifier.fillMaxWidth().height(HEADER_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCollapse, modifier = Modifier.testTag("collapse-player")) {
             Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.action_collapse), tint = palette.content)
+        }
+        IconButton(onClick = onShare, modifier = Modifier.testTag("player-share")) {
+            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.share_track), tint = palette.content)
         }
         Text(
             sourceTitle(state.source),

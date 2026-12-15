@@ -352,8 +352,6 @@ class WaveHomeScreenshotTest {
 
         override fun openGenre(name: String) = Unit
 
-        override fun openWave() = Unit
-
         override fun openPlayer() = Unit
 
         override fun openLogs() = Unit

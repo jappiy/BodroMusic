@@ -20,7 +20,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class GenreRoute(val name: String)
 
-@Serializable data object WaveRoute
+@Serializable data class ChartSongsRoute(val newest: Boolean)
 
 @Serializable data object LikedRoute
 

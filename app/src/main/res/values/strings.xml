@@ -84,10 +84,9 @@
 
     <!-- Главная -->
     <string name="home_starred_tracks">Избранные треки</string>
-    <string name="home_newest_albums">Недавно добавленные</string>
-    <string name="home_recent_albums">Последние прослушанные</string>
+    <string name="home_newest_songs">Недавно добавленные</string>
+    <string name="home_recent_songs">Последние прослушанные</string>
     <string name="home_frequent">Часто слушаю</string>
-    <string name="home_random_artists">Случайные исполнители</string>
     <string name="home_playlists">Плейлисты</string>
     <string name="home_empty_title">Медиатека пуста</string>
     <string name="home_empty_message">Добавьте музыку на сервер Navidrome — она появится здесь.</string>
@@ -114,7 +113,6 @@
     <string name="wave_back_to_usual">Назад к привычному</string>
     <string name="wave_start">Запустить волну</string>
     <string name="wave_start_hint">Музыка под вас — по лайкам и прослушиваниям</string>
-    <string name="wave_more_settings">Жанры, эпохи и миксы →</string>
     <string name="settings_background_animation">Анимация плеера</string>
     <string name="settings_background_animation_summary">Туманность в цветах обложки на главной. Спокойная — медленное течение без пульсации и вспышек. Полная — мягкий отклик на ритм (не чаще 3 раз в секунду, без резких скачков яркости). При системной настройке «Убрать анимацию» и энергосбережении — всегда спокойная.</string>
     <string name="background_animation_full">Полная</string>
@@ -744,4 +742,7 @@
     <string name="maintenance_schedule_save">Сохранить время</string>
     <string name="maintenance_schedule_saved">Время обслуживания сохранено</string>
     <string name="reco_source_updated">Обновлено: %1$s · кандидатов: %2$d</string>
+    <string name="song_added_date">Добавлен %1$s</string>
+    <string name="share_track">Поделиться треком</string>
+    <string name="share_track_text">%1$s — %2$s</string>
 </resources>

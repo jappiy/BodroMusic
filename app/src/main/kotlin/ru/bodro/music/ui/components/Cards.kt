@@ -1,15 +1,12 @@
 package ru.bodro.music.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,8 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -106,37 +101,6 @@ fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier, 
     }
 }
 
-/** Большая карточка «Последние прослушанные»: подпись поверх градиента. */
-@Composable
-fun BigAlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 260.dp) {
-    Box(modifier.width(width).aspectRatio(1f).clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick)) {
-        CoverImage(album.coverArt, Modifier.fillMaxSize(), sizeHint = width, shape = RoundedCornerShape(0.dp))
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))),
-        )
-        Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-            Text(
-                album.name,
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            album.artist?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.8f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
 @Composable
 fun ArtistCircle(artist: Artist, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 112.dp, subtitle: String? = null) {
     Column(
@@ -166,7 +130,14 @@ fun ArtistCircle(artist: Artist, onClick: () -> Unit, modifier: Modifier = Modif
 }
 
 @Composable
-fun SongCard(song: Song, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 136.dp) {
+fun SongCard(
+    song: Song,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp = 136.dp,
+    caption: String? = null,
+) {
     Column(
         modifier
             .width(width)
@@ -189,6 +160,9 @@ fun SongCard(song: Song, onClick: () -> Unit, onLongClick: () -> Unit, modifier:
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (caption != null) {
+            Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

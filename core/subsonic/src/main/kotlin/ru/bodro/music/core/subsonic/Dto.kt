@@ -35,6 +35,8 @@ internal data class SongDto(
     val starred: String? = null,
     val userRating: Int? = null,
     val playCount: Long? = null,
+    val created: String? = null,
+    val played: String? = null,
     val isDir: Boolean? = null,
     val path: String? = null,
 ) {
@@ -60,6 +62,8 @@ internal data class SongDto(
         starred = starred != null,
         userRating = userRating?.takeIf { it > 0 },
         playCount = playCount,
+        created = created,
+        played = played,
     )
 }
 

@@ -125,7 +125,6 @@ private fun MainShell(viewModel: MainViewModel, externalRequests: Flow<ExternalR
     val songMenu by viewModel.songMenu.collectAsStateWithLifecycle()
     val picker by viewModel.playlistPicker.collectAsStateWithLifecycle()
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var selectedTab by rememberSaveable { mutableStateOf(TopLevel.Home) }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val playerColors = rememberPlayerColors(cover, settings.coverColors)
 
@@ -160,9 +159,11 @@ private fun MainShell(viewModel: MainViewModel, externalRequests: Flow<ExternalR
     val backStackEntry by navController.currentBackStackEntryAsState()
     // На «Главной» мини-плеер не нужен: трек, лайк и управление — в самой волне, плеер открывается тапом по «таблетке».
     val onHome = backStackEntry?.destination?.hasRoute(HomeRoute::class) == true
-    LaunchedEffect(backStackEntry) {
-        val destination = backStackEntry?.destination ?: return@LaunchedEffect
-        TopLevel.entries.firstOrNull { destination.hasRoute(it.routeClass) }?.let { selectedTab = it }
+    // При восстановлении сразу открывается вложенный экран. Корень вкладки остаётся в стеке над Home.
+    val selectedTab = remember(backStackEntry) {
+        TopLevel.entries.firstOrNull { tab ->
+            tab != TopLevel.Home && runCatching { navController.getBackStackEntry(tab.route) }.isSuccess
+        } ?: TopLevel.Home
     }
 
     val navigator = remember(navController) { NavControllerNavigator(navController) { expanded = it } }
@@ -380,8 +381,6 @@ private class NavControllerNavigator(
     override fun openPlaylist(id: String) = go(PlaylistRoute(id))
 
     override fun openGenre(name: String) = go(GenreRoute(name))
-
-    override fun openWave() = go(WaveRoute)
 
     override fun openPlayer() = setPlayerExpanded(true)
 

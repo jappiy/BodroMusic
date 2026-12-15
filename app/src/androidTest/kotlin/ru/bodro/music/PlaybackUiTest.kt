@@ -1,9 +1,9 @@
 package ru.bodro.music
 
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
@@ -16,7 +16,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Альбом → трек → мини-плеер → полный плеер → лайк/дизлайк. */
+/** Чарты → трек → мини-плеер → полный плеер → лайк/дизлайк. */
 @RunWith(AndroidJUnit4::class)
 class PlaybackUiTest {
     @get:Rule val compose = createEmptyComposeRule()
@@ -40,17 +40,25 @@ class PlaybackUiTest {
     }
 
     @Test
-    fun openAlbumPlayTrackAndReact() {
+    fun openNewestPlayTrackAndReact() {
         // На «Главной» — только волна; подборки библиотеки — на вкладке «Чарты».
         compose.onNodeWithTag("tab-charts").performClick()
         compose.waitForTag("charts-tab")
+        val newest = "Недавно добавленные"
         compose.waitUntil(15_000) {
-            runCatching { compose.onNodeWithTag("charts-list").performScrollToNode(hasTestTag("album-al-1")) }.isSuccess
+            runCatching { compose.onNodeWithTag("charts-list").performScrollToNode(hasText(newest)) }.isSuccess
         }
-        compose.waitForTag("album-al-1")
-        compose.onAllNodesWithTag("album-al-1")[0].performClick()
-        compose.waitForTag("album-screen")
-        compose.onNodeWithTag("song-s-2").performClick()
+        compose.onNodeWithText(newest).performClick()
+        compose.waitForTag("chart-songs")
+        compose.onNodeWithTag("tab-settings").performClick()
+        compose.waitForTag("settings-screen")
+        compose.onNodeWithTag("tab-charts").performClick()
+        compose.waitForTag("chart-songs")
+        compose.onNodeWithTag("tab-charts").performClick()
+        compose.waitForTag("charts-tab")
+        compose.onNodeWithText(newest).performClick()
+        compose.waitForTag("chart-songs")
+        compose.onNodeWithText("Второй трек").performClick()
 
         compose.waitForTag("mini-player")
         compose.waitUntil(15_000) { entryPoint.player().state.value.isPlaying }
@@ -61,6 +69,7 @@ class PlaybackUiTest {
         compose.onNodeWithTag("mini-player").performClick()
         compose.waitForTag("full-player")
         compose.waitForTag("player-bottom-bar")
+        compose.waitForTag("player-share")
 
         compose.onNodeWithTag("player-like").performClick()
         compose.waitForTag("icon-liked")
