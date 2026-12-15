@@ -338,6 +338,10 @@ NAS 2026-10-26, «Остановить» → «Создать» — за вла�
 
 ## Обновления bodrod 2026-12-15
 
+bodrod 0.30.2 ([063](history/063-encoding-diagnosis.md)) установлен на NAS 2026-12-15.
+Пересобран только `bodrod:local` на прежней базе `9f5de2f`, Docker healthy, `/api/health` вернул 0.30.2.
+Проверены хеши модулей, журнал исправлений и индекс Navidrome.
+
 bodrod 0.30.1 ([060](history/060-pool-sources.md)) установлен на NAS 2026-12-15. Локальная пересборка
 `bodrod:local` на базе `9f5de2f`, Docker healthy, `/api/health` вернул 0.30.1. Подбор ListenBrainz и Octo
 проверен на обоих пользователях. YAML и анализатор не менялись.
