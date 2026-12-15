@@ -59,7 +59,17 @@ from .clients.lidarr import LidarrClient
 from .clients.navidrome import NavidromeClient
 from .config import Settings
 from .db import Store, now_ms
-from .encoding import FIELD_NAMES, EncodingJournal, acoustid_lookup, read_values, repair_fields, revert, write_values
+from .encoding import (
+    FIELD_NAMES,
+    EncodingJournal,
+    acoustid_lookup,
+    confirmed_lidarr_fields,
+    read_values,
+    repair_fields,
+    revert,
+    suspicious,
+    write_values,
+)
 from .metadata.lookup import MATCH_THRESHOLD, SOURCE_NAMES, LookupMatch, LookupProvider, chain_version
 from .models import (
     EncodingFixOut,
@@ -882,25 +892,31 @@ class MaintenanceService:
         """Битая кодировка. Идёт первой: дубли и теги дальше сравниваются уже по исправленным названиям."""
         reverted = self.encoding_journal.reverted_paths()
         for f in files:
-            if f.pinned or str(f.local) in reverted or not f.local.exists():
+            if str(f.local) in reverted or not f.local.exists():
                 continue
             key = f"encoding:{f.local}"
-            signature = _signature(f.local)
+            version = f"v2:{int(f.pinned)}:"
+            signature = version + _signature(f.local)
             if self._known(ctx, key, signature):
                 continue
             values = await asyncio.to_thread(read_values, f.local)
             if values is None:
                 continue  # не читается — это отчёт шага «Теги и обложки»
             fixed, manual = repair_fields(values)
+            if f.pinned:
+                confirmed = confirmed_lidarr_fields(f.local, fixed)
+                manual.extend(k for k in fixed if k not in confirmed)
+                fixed = confirmed
             sources = dict.fromkeys(fixed, "")
-            if manual:
-                found, source = await self._identify(ctx, f, values, manual)
+            if manual and not f.pinned:
+                found, source = await self._identify(ctx, f, values | fixed, manual)
                 fixed.update(found)
                 sources.update(dict.fromkeys(found, source))
                 manual = [k for k in manual if k not in found]
             if fixed:
-                await self._apply_encoding(ctx, f, values, fixed, sources)
-                signature = _signature(f.local)
+                if not await self._apply_encoding(ctx, f, values, fixed, sources):
+                    continue
+                signature = version + _signature(f.local)
             if manual:
                 shown = "; ".join(f"{FIELD_NAMES[k]}: «{'; '.join(values[k])}»" for k in manual)
                 if self._report_once(ctx, key, signature, "encoding_manual"):
@@ -912,22 +928,33 @@ class MaintenanceService:
         self, ctx: RunContext, f: LibraryFile, values: dict[str, list[str]], manual: list[str]
     ) -> tuple[dict[str, list[str]], str]:
         """Невосстановимые название / исполнитель / альбом: AcoustID, затем цепочка тегов по имени файла и папке."""
-        wanted = [k for k in manual if k in ("title", "artist", "album")]
+        wanted = [k for k in manual if k in ("title", "artist", "album") and len(values[k]) == 1]
         if not wanted:
             return {}, ""
         found = await acoustid_lookup(f.local, self._settings.acoustid_api_key or "")
         source = "AcoustID"
-        if found is None:
+        if not found or any(not found.get(k) or suspicious(found[k]) for k in wanted):
             clean = {k: (values.get(k) or [""])[0] for k in ("artist", "title", "album") if k not in manual}
             guess = self._guess(f, clean)
+            if suspicious(guess["artist"]):
+                guess["artist"] = self._artist_dir(f.folder) or ""
             match = await self._lookup(
-                ctx, self.tag_chain, guess["artist"], guess["title"], guess["album"], f.song.duration_s
+                ctx,
+                self.tag_chain,
+                guess["artist"],
+                guess["title"],
+                guess["album"],
+                f.song.duration_s,
+                clean_tags=True,
             )
             if match is None:
                 return {}, ""
             found = {"artist": match.artist, "title": match.title, "album": match.album or ""}
             source = match.source_name
-        return {k: [found[k]] for k in wanted if found.get(k)}, source
+        updates = {k: [found[k]] for k in wanted if found.get(k) and found[k].strip() and not suspicious(found[k])}
+        if "artist" in updates and "albumartist" in manual and values["albumartist"] == values["artist"]:
+            updates["albumartist"] = updates["artist"]
+        return updates, source
 
     async def _apply_encoding(
         self,
@@ -936,14 +963,14 @@ class MaintenanceService:
         before: dict[str, list[str]],
         fixed: dict[str, list[str]],
         sources: dict[str, str],
-    ) -> None:
+    ) -> bool:
         """`sources[поле]` — откуда значение: пусто — перекодировка, иначе имя источника (AcoustID, MusicBrainz…)."""
         if not ctx.dry_run:
             try:
                 await asyncio.to_thread(write_values, f.local, fixed)
             except Exception as e:  # noqa: BLE001 — файл только для чтения или формат без поддержки
                 log.warning("Не удалось исправить кодировку тегов %s: %s", f.local, e)
-                return
+                return False
             source = ", ".join(sorted({v or "cp1251" for v in sources.values()}))
             self.encoding_journal.add(ctx.run_id, str(f.local), {k: before.get(k) or [] for k in fixed}, fixed, source)
             ctx.changed = True
@@ -967,6 +994,8 @@ class MaintenanceService:
             _say(ctx, f"Исправлена кодировка тегов — {changes}", f"Будет исправлена кодировка тегов — {changes}"),
             f,
         )
+
+        return True
 
     async def revert_encoding(self, fix_id: int) -> None:
         """Вернуть исходные теги из журнала. Файл больше не исправляется автоматически."""
@@ -1331,6 +1360,7 @@ class MaintenanceService:
         duration_s: float | None,
         *,
         need_cover: bool = False,
+        clean_tags: bool = False,
     ) -> LookupMatch | None:
         """Первое надёжное совпадение по цепочке: оценка ≥ 0,85 (исполнитель, название, длительность ±3 с)."""
         if not artist or not title:
@@ -1347,6 +1377,17 @@ class MaintenanceService:
                 log.debug("Источник %s не ответил: %s", provider.name, e)
                 continue
             good = [h for h in hits if h.score >= MATCH_THRESHOLD and (h.cover_url or not need_cover)]
+            if clean_tags:
+                good = [
+                    h
+                    for h in good
+                    if not any(suspicious(v) for v in (h.artist, h.title, h.album))
+                    and same_artist(h.artist, artist)
+                    and normalize(h.title, strip_extras=False) == normalize(title, strip_extras=False)
+                    and h.duration_s
+                    and duration_s
+                    and abs(h.duration_s - duration_s) <= 3
+                ]
             if good:
                 # При равной оценке — релиз с тем же альбомом, а не сборник.
                 return max(good, key=lambda h: (h.score, similarity_any(h.album, album), not h.compilation))

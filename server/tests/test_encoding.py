@@ -8,6 +8,8 @@ import pytest
 from mutagen.id3 import ID3
 
 from bodrod.encoding import read_values, repair, repair_fields, suspicious, unrecoverable, write_values
+from bodrod.maintenance import RunContext, _signature
+from bodrod.metadata.lookup import LookupMatch
 from bodrod.placement import fix_encoding
 
 from .test_maintenance import catalog_world, make
@@ -19,6 +21,9 @@ FIXTURES = Path(__file__).parent / "fixtures"
     ("broken", "fixed"),
     [
         ("Ñåêðåò", "Секрет"),
+        ("J:ÌÎÐÑ", "J:МОРС"),
+        ("J:ìîðñ", "J:морс"),
+        ("Òàê-öiê-òàê", "Так-цiк-так"),
         ("íè÷åãî íå èñ÷åçàåò", "ничего не исчезает"),
         ("Ìàøèíà Âðåìåíè", "Машина Времени"),
         ("ÑÏËÈÍ", "СПЛИН"),
@@ -39,6 +44,7 @@ def test_repairs_cp1251_read_as_latin1(broken, fixed):
     "name",
     [
         "Beyoncé",
+        "J:Beyoncé",
         "Mötley Crüe",
         "Sigur Rós",
         "Björk",
@@ -164,3 +170,41 @@ def test_dry_run_only_reports(tmp_path):
     assert read_values(broken)["artist"] == ["Ñåêðåò"]
     _, actions = services.store.list_actions(run.id, "encoding", 50, 0)
     assert actions and actions[0].planned and "Будет исправлена" in actions[0].details
+
+
+def test_lidarr_confirmed_only_and_old_signature(tmp_path):
+    world = catalog_world()
+    world.lidarr_artists = [{"id": 1, "path": "/volume2/music/library/Братья Грим"}]
+    services, music, db, _ = make(world, tmp_path, lidarr_music_dir="/volume2/music")
+    src = tmp_path / "song.mp3"
+    shutil.copy(FIXTURES / "silence.mp3", src)
+    before = {"title": ["Îðáèòà"], "artist": ["Áðàòüÿ Ãðèì"], "album": ["Ðîê"]}
+    write_values(src, before)
+    p = _add_song(db, music, "orb", "library/Братья Грим/Иллюзия/01 - Орбита.mp3", src)
+    services.store.set_checked(f"encoding:{p}", _signature(p), None)
+    m = services.maintenance
+    run = services.store.get_run(asyncio.run(m.run("manual")))
+    assert run.status == "completed", run.error
+    assert read_values(p) == {"title": ["Орбита"], "artist": ["Братья Грим"], "album": ["Ðîê"]}
+    fix = next(x for x in m.summary().encoding if x.path.endswith("Орбита.mp3"))
+    asyncio.run(m.revert_encoding(fix.id))
+    asyncio.run(m.run("manual"))
+    assert read_values(p) == before
+
+
+def test_lost_artist_skips_broken_source_and_checks_duration(tmp_path):
+    from unittest.mock import AsyncMock
+
+    services, music, db, _ = make(catalog_world(), tmp_path)
+    p = _add_song(db, music, "rave", "library/Dxrk/RAVE/Dxrk - RAVE.mp3", _id3v1_only(tmp_path))
+    m = services.maintenance
+    f = next(f for f in asyncio.run(m._load()) if f.local == p)
+    values = {"title": ["RAVE"], "artist": ["Dxrk ???"], "albumartist": ["Dxrk ???"], "album": ["RAVE"]}
+    m.tag_chain = [
+        AsyncMock(lookup=AsyncMock(return_value=[LookupMatch(a, "RAVE", "RAVE", d, None, "test", 1.0)]))
+        for a, d in [("Dxrk ???", 1), ("Wrong", 200), ("Dxrk", 1)]
+    ]
+    ctx = RunContext(1, True, catalog_budget=3)
+    fixed, _ = asyncio.run(m._identify(ctx, f, values, ["artist", "albumartist"]))
+    assert fixed == {"artist": ["Dxrk"], "albumartist": ["Dxrk"]}
+    assert ctx.catalog_budget == 0

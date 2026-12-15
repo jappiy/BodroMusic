@@ -67,16 +67,22 @@ def _is_cyrillic_letter(ch: str) -> bool:
 
 def repair(value: str | None) -> str | None:
     """Исправленная строка или `None`, если строка не битая (или восстановить её надёжно нельзя)."""
-    if not value or value.isascii() or has_cyrillic(value):
+    if not value or value.isascii() or has_cyrillic(value) or _QUESTIONS.search(value):
         return None
     fixed = _recode(value)
     if fixed is None or fixed == value:
         return None
     letters = 0
     vowels = 0
-    for word, new in zip(value.split(" "), fixed.split(" "), strict=False):
+    for word in re.split(r"[\s:–—-]+", value):
         if word.isascii():
-            continue  # «feat.», «2», латинское слово рядом с русским — как есть
+            continue
+        new = _recode(word)
+        if not new:
+            return None
+        # Латинская i вместо белорусской і в старых тегах. Сохраняем исходную i.
+        if re.fullmatch(r"[а-яё]+i[а-яё]+", new) and len(_LATIN1_LETTERS.findall(value)) >= 6:
+            new = new.replace("i", "і")
         for ch in new:
             if not ch.isalpha():
                 continue
@@ -94,12 +100,34 @@ def repair(value: str | None) -> str | None:
     return fixed
 
 
+def confirmed_lidarr_fields(path: Path, fixed: dict[str, list[str]]) -> dict[str, list[str]]:
+    """В управляемой папке разрешена лишь обратимая перекодировка, подтверждённая путём."""
+    from .text import normalize
+
+    def key(text: str) -> str:
+        return normalize(text, strip_extras=False)
+
+    artist = key(path.parent.parent.name)
+    stem = key(path.stem)
+    allowed = {}
+    for field, items in fixed.items():
+        if len(items) != 1 or not (candidate := key(items[0])):
+            continue
+        if (field in ("artist", "albumartist") and candidate == artist) or (
+            field == "title" and (stem == candidate or re.search(rf"(?:^| )\d+ {re.escape(candidate)}$", stem))
+        ):
+            allowed[field] = items
+    return allowed
+
+
 def suspicious(value: str | None) -> bool:
     """Похоже на битую кодировку: «????», символ замены или в основном буквы À–ÿ без кириллицы."""
-    if not value or has_cyrillic(value):
+    if not value:
         return False
     if "�" in value or _QUESTIONS.search(value):
         return True
+    if has_cyrillic(value):
+        return False
     letters = [ch for ch in value if ch.isalpha()]
     high = sum(1 for ch in letters if _LATIN1_LETTERS.match(ch))
     return high >= 3 and high / max(1, len(letters)) >= 0.5
