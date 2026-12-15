@@ -80,10 +80,12 @@ def test_single_never_gets_album_facts() -> None:
 
 
 def test_story_from_lastfm_or_wikipedia_but_not_templates() -> None:
-    info = {"variants": ["Трек из альбома «X»", "Последний альбом группы."], "sources": ["template", "wikipedia"],
+    info = {"variants": ["Трек из альбома «X»", "Последний альбом группы.", "Песня записана в Берлине."],
+            "sources": ["template", "wikipedia", "lastfm_track"],
             "tags": ["post-punk"], "listeners": 1_234_567}  # fmt: skip
     facts = static_facts(song(), None, (None, None), 0, info, TODAY)
     assert Fact("story", text="Последний альбом группы") in facts
+    assert Fact("story", text="Песня записана в Берлине") in facts
     assert all(f.text != "Трек из альбома «X»" for f in facts)
     assert any(f.kind == "listeners" for f in facts)
 
@@ -125,6 +127,22 @@ def test_rotation_between_variants_by_day() -> None:
     options = {"t": [Variant("story", "A", 0.9), Variant("story", "B", 0.9), Variant("sound", "C", 0.5)]}
     seen = {choose(options, ["t"], day=d)["t"].text for d in range(20)}
     assert seen == {"A", "B"}
+
+
+def test_choose_alternates_personal_and_global_context() -> None:
+    options = {
+        f"t{i}": [
+            Variant("personal", f"личное {i}", 0.8),
+            Variant("story", f"факт {i}", 0.9),
+        ]
+        for i in range(6)
+    }
+    picked = choose(options, [f"t{i}" for i in range(6)], day=1)
+    groups = [picked[f"t{i}"].group for i in range(6)]
+    assert groups in (
+        ["story", "personal", "story", "personal", "story", "personal"],
+        ["personal", "story", "personal", "story", "personal", "story"],
+    )
 
 
 def test_clean_llm() -> None:

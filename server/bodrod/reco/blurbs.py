@@ -267,7 +267,6 @@ def static_facts(
     for text, source in zip(info.get("variants") or [], info.get("sources") or [], strict=False):
         if source != "template":
             facts.append(Fact("story", text=text.rstrip(".")))
-            break
     genres = [GENRES_RU[g.lower()] for g in info.get("tags") or [] if g.lower() in GENRES_RU][:2]
     if genres:
         joined = " и ".join(genres)
@@ -346,16 +345,23 @@ def context_facts(source: str | None, seed: str | None, liked_seed: bool) -> lis
 
 
 def choose(options: dict[str, list[Variant]], order: list[str], day: int) -> dict[str, Variant]:
-    """Подводка для каждого трека волны по порядку: тип не чаще раза в [TYPE_GAP] треков; у трека — до трёх
-    лучших вариантов по очереди по дням."""
+    """Чередует личные наблюдения и музыкальные факты; тип не повторяется в окне, формулировки ротируются по дням."""
     result: dict[str, Variant] = {}
     recent: list[str] = []
+    last_bucket = "global" if day % 2 else "personal"
     for track_id in order:
         items = sorted(options.get(track_id) or [], key=lambda v: -v.weight)
         if not items:
             recent.append("")
             continue
-        fresh = [v for v in items if v.group not in recent[-(TYPE_GAP - 1) :]] or items
+        buckets = {
+            "personal": [v for v in items if v.group == "personal"],
+            "global": [v for v in items if v.group != "personal"],
+        }
+        preferred = "global" if last_bucket == "personal" else "personal"
+        bucket = preferred if buckets[preferred] else ("personal" if buckets["personal"] else "global")
+        candidates = buckets[bucket]
+        fresh = [v for v in candidates if v.group not in recent[-(TYPE_GAP - 1) :]] or candidates
         top = [v for v in fresh if v.group == fresh[0].group][:3]
         if len(top) < 2:  # у лучшего факта одна формулировка — чередуем с близким по интересности
             top = [v for v in fresh[:2] if v.weight >= fresh[0].weight * ROTATE_SHARE]
@@ -363,6 +369,7 @@ def choose(options: dict[str, list[Variant]], order: list[str], day: int) -> dic
         pick = top[seed % len(top)]
         result[track_id] = pick
         recent.append(pick.group)
+        last_bucket = bucket
     return result
 
 
@@ -502,7 +509,7 @@ class BlurbService:
     # endregion
 
     async def for_user(self, username: str, song_ids: list[str], today: dt.date | None = None) -> dict[str, Variant]:
-        """Подводки для треков волны (в порядке волны): постоянные факты из кэша, личные и причина — сейчас."""
+        """Подводки для недавних треков: личные и внешние факты чередуются, постоянные факты берутся из кэша."""
         today = today or dt.date.today()
         ids = list(dict.fromkeys(song_ids))[-50:]
         songs = {s.id: s for s in await asyncio.to_thread(self._db.songs, ids)}

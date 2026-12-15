@@ -42,7 +42,7 @@ CACHE_MAX = 2000
 DEFAULT_MAX_CHARS = 110
 MIN_CHARS = 20
 MAX_TAGS = 5
-MAX_VARIANTS = 4
+MAX_VARIANTS = 8
 WIKI_API = "https://ru.wikipedia.org/w/api.php"
 WIKI_TIMEOUT_S = 4.0
 WIKI_PAUSE_S = 30 * 60
@@ -327,20 +327,21 @@ class ArtistFacts:
                 if text not in (v for _, v in variants):
                     variants.append((source, text))
 
+        tags: list[str] = []
+        lastfm_album: str | None = None
         if title:
             add("wikipedia", pick_sentences(await self._wiki_song(artist, title), max_chars, 1))
+            if self._lastfm is not None:
+                body = await self._lastfm.call("track.getInfo", artist=artist, track=title, autocorrect=1)
+                track = (body or {}).get("track") or {}
+                add("lastfm_track", pick_sentences((track.get("wiki") or {}).get("summary"), max_chars, 2))
+                tags = _tags(track.get("toptags"))
+                lastfm_album = ((track.get("album") or {}).get("title") or "").strip() or None
         add("yandex", pick_sentences(await self._yandex_description(artist), max_chars))
         add("wikipedia", pick_sentences(await self._wiki_artist(artist), max_chars))
 
-        tags: list[str] = []
         listeners: int | None = None
-        lastfm_album: str | None = None
         if self._lastfm is not None:
-            if title:
-                body = await self._lastfm.call("track.getInfo", artist=artist, track=title, autocorrect=1)
-                track = (body or {}).get("track") or {}
-                tags = _tags(track.get("toptags"))
-                lastfm_album = ((track.get("album") or {}).get("title") or "").strip() or None
             body = await self._lastfm.call("artist.getInfo", artist=artist, autocorrect=1, lang="ru")
             info = (body or {}).get("artist") or {}
             add("lastfm", pick_sentences((info.get("bio") or {}).get("summary"), max_chars, 1))

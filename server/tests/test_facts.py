@@ -75,7 +75,15 @@ def wiki_and_lastfm(calls):
         method = request.url.params["method"]
         calls.append(method)
         if method == "track.getInfo":
-            return httpx.Response(200, json={"track": {"toptags": {"tag": [{"name": "russian rock"}]}}})
+            return httpx.Response(
+                200,
+                json={
+                    "track": {
+                        "toptags": {"tag": [{"name": "russian rock"}]},
+                        "wiki": {"summary": "Композиция стала первым синглом группы. Запись песни проходила в студии."},
+                    }
+                },
+            )
         return httpx.Response(
             200,
             json={"artist": {"bio": {"summary": "Kino is a Soviet band."}, "stats": {"listeners": "900000"}}},
@@ -84,13 +92,16 @@ def wiki_and_lastfm(calls):
     return handler
 
 
-def test_wikipedia_first_then_templates_and_cache(tmp_path):
+def test_track_facts_include_lastfm_summary_and_cache(tmp_path):
     calls: list[str] = []
     store = Store(str(tmp_path / "db.sqlite3"))
     facts = make(wiki_and_lastfm(calls), store)
     result = asyncio.run(facts.facts("Кино", "Группа крови", "Группа крови", 1988))
-    assert result["fact"] == "«Кино» — советская рок-группа, основанная в 1981 году."
-    assert result["source"] == "wikipedia"
+    assert result["fact"] == "Композиция стала первым синглом группы."
+    assert result["source"] == "lastfm_track"
+    assert "Композиция стала первым синглом группы." in result["variants"]
+    assert "Запись песни проходила в студии." in result["variants"]
+    assert "«Кино» — советская рок-группа, основанная в 1981 году." in result["variants"]
     # Есть настоящий текст — шаблонов нет; альбом совпадает с названием — «Трек из альбома» не бывает вовсе.
     assert not any(v.startswith("Трек из альбома") or v.startswith("Жанр") for v in result["variants"])
     assert all("Soviet" not in v for v in result["variants"])
