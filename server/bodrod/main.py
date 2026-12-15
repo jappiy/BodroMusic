@@ -464,6 +464,8 @@ async def sources_upkeep(svc: Services) -> None:
 
 
 def create_app(services: Services | None = None, run_worker: bool = True) -> FastAPI:
+    refill_tasks: dict[str, asyncio.Task[None]] = {}
+
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         http: httpx.AsyncClient | None = None
@@ -496,6 +498,13 @@ def create_app(services: Services | None = None, run_worker: bool = True) -> Fas
         try:
             yield
         finally:
+            refill_tasks_to_cancel = tuple(refill_tasks.values())
+            for task in refill_tasks_to_cancel:
+                task.cancel()
+            for task in refill_tasks_to_cancel:
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+            refill_tasks.clear()
             for task in tasks:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -1135,7 +1144,27 @@ def create_app(services: Services | None = None, run_worker: bool = True) -> Fas
     @app.post("/api/v1/pool/refill", status_code=202, response_class=Response)
     async def pool_refill(user: User, svc: Svc) -> Response:
         pool = require_pool(svc)
-        asyncio.create_task(pool.refill(user.username, force=True))  # noqa: RUF006 — фоновое пополнение
+
+        current = refill_tasks.get(user.username)
+        if current is None or current.done():
+
+            async def run_refill() -> None:
+                try:
+                    log.info("Пул (%s): ручное пополнение начато", user.username)
+                    added = await pool.refill(user.username, force=True)
+                    log.info("Пул (%s): ручное пополнение завершено, добавлено %s", user.username, added)
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # noqa: BLE001 — секреты из исключений не пишем в лог
+                    log.error("Пул (%s): ручное пополнение завершилось ошибкой", user.username)
+                finally:
+                    if refill_tasks.get(user.username) is asyncio.current_task():
+                        refill_tasks.pop(user.username, None)
+
+            # Keep a strong reference and coalesce repeated button taps into one run.
+            refill_tasks[user.username] = asyncio.create_task(run_refill())
+        else:
+            log.info("Пул (%s): повторный запрос объединён с текущим пополнением", user.username)
         return Response(status_code=202)
 
     # endregion

@@ -64,6 +64,7 @@ ARTIST_PENALTY = 0.3
 PRIOR_ALPHA = 2.0
 PRIOR_BETA = 2.0
 MAX_ARTIST_PER_REFILL = 2
+SOURCE_FETCH_TIMEOUT_S = 90
 
 
 @dataclass
@@ -577,17 +578,18 @@ class CandidateEngine:
             top = max(s.weight for s in seeds)
             for s in seeds:
                 s.weight = s.weight / top
-        raw: list[Candidate] = []
-        for name, adapter in self._adapters.items():
+
+        async def fetch_source(name: str, adapter: SourceAdapter) -> list[Candidate]:
             if not config["sources"][name]["enabled"] or weights[name] <= 0:
-                continue
+                return []
             ok, reason = adapter.available(username)
             if not ok:
                 log.info("Движок (%s): %s пропущен — %s", username, SOURCE_TITLES.get(name, name), reason)
-                continue
+                return []
             run_key = f"engine.source.{username}.{name}"
             try:
-                found = await adapter.candidates(username, seeds)
+                async with asyncio.timeout(SOURCE_FETCH_TIMEOUT_S):
+                    found = await adapter.candidates(username, seeds)
             except Exception as exc:  # noqa: BLE001 — один источник не останавливает остальные
                 # Do not log upstream exceptions: request URLs may contain credentials.
                 from .octo import OctoError
@@ -595,11 +597,16 @@ class CandidateEngine:
                 reason = str(exc) if isinstance(exc, OctoError) else "Источник временно недоступен"
                 previous = self._store.get_value(run_key) or {}
                 self._store.set_value(run_key, {**previous, "error": reason})
-                log.warning("Движок (%s): источник %s недоступен", username, name)
-                continue
+                log.warning("Движок (%s): источник %s недоступен — %s", username, name, reason)
+                return []
             self._store.set_value(run_key, {"lastUpdated": self._clock(), "candidateCount": len(found)})
             log.info("Движок (%s): %s — %s кандидатов", username, SOURCE_TITLES.get(name, name), len(found))
-            raw.extend(found)
+            return found
+
+        # Sources are independent. Fetch them concurrently so a slow catalog cannot block
+        # ListenBrainz or Octo; the per-source deadline bounds the whole fetch, not one HTTP call.
+        groups = await asyncio.gather(*(fetch_source(name, adapter) for name, adapter in self._adapters.items()))
+        raw = [candidate for group in groups for candidate in group]
         return await self._score(username, raw, weights, limit, float(config["newArtistShare"]))
 
     async def _score(
