@@ -31,6 +31,7 @@ log = logging.getLogger("bodro_analyzer")
 
 class Extractor(Protocol):
     def analyze(self, path: str) -> Any: ...
+    def close(self) -> None: ...
 
 
 def _env(name: str, default: str | None = None) -> str | None:
@@ -70,6 +71,7 @@ class Worker:
         idle_s: float = 300,
         sleep: Callable[[float], None] = time.sleep,
         pause_s: float = 0.0,
+        unload_after_s: float = 600,
     ) -> None:
         self._http = http
         self._base = base_url.rstrip("/")
@@ -80,6 +82,20 @@ class Worker:
         self._idle_s = idle_s
         self._sleep = sleep
         self._pause_s = pause_s
+        self._unload_after_s = unload_after_s
+        self._unload_at: float | None = None
+
+    def _wait(self, seconds: float) -> None:
+        """Освободить модели в срок, сохранив интервал опроса bodrod."""
+        end = time.monotonic() + seconds
+        if self._unload_at is not None and self._unload_at <= end:
+            self._sleep(max(0, self._unload_at - time.monotonic()))
+            self._extractor.close()
+            self._unload_at = None
+            log.info("Модели выгружены после %.0f с простоя", self._unload_after_s)
+            seconds = max(0, end - time.monotonic())
+        if seconds > 0:
+            self._sleep(seconds)
 
     def jobs(self) -> list[str]:
         response = self._http.get(
@@ -104,7 +120,10 @@ class Worker:
             self._fail(relative, f"Нет файла: {local}")
             return False
         started = time.monotonic()
-        result = self._extractor.analyze(local)
+        try:
+            result = self._extractor.analyze(local)
+        finally:
+            self._unload_at = time.monotonic() + self._unload_after_s
         self._send({"path": relative, "status": "ok", "features": result.features, "embedding": result.embedding})
         log.info("%s — %.1f с", relative, time.monotonic() - started)
         return True
@@ -125,17 +144,17 @@ class Worker:
                 except Exception:  # noqa: BLE001
                     log.exception("%s — не удалось отправить статус failed", relative)
             if self._pause_s > 0:
-                self._sleep(self._pause_s)
+                self._wait(self._pause_s)
         return len(jobs)
 
     def run_forever(self) -> None:
         while True:
             try:
                 if self.run_once() == 0:
-                    self._sleep(self._idle_s)
+                    self._wait(self._idle_s)
             except httpx.HTTPError as e:
                 log.warning("bodrod недоступен: %s — повтор через минуту", e)
-                self._sleep(60)
+                self._wait(60)
 
 
 def main() -> None:

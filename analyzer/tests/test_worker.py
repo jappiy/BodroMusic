@@ -3,17 +3,23 @@
 import json
 import math
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
 
 from bodro_analyzer.extract import Analysis
+from bodro_analyzer.isolated import IsolatedExtractor
 from bodro_analyzer.worker import Worker, json_safe
+from tests.fakes import fake_factory
 
 
 class FakeExtractor:
     def __init__(self) -> None:
         self.paths: list[str] = []
+
+    def close(self) -> None:
+        pass
 
     def analyze(self, path: str) -> Analysis:
         self.paths.append(path)
@@ -22,6 +28,40 @@ class FakeExtractor:
         if path.endswith("silent.flac"):  # тишина: громкость -inf
             return Analysis(features={"loudness": -math.inf, "bpm": math.nan}, embedding=[0.0, math.inf])
         return Analysis(features={"bpm": 120.0}, embedding=[0.1, 0.2])
+
+
+def test_idle_unload_and_restart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "song.flac").touch()
+    now = 0.0
+    pids = []
+
+    def sleep(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        pids.append(json.loads(request.content)["features"]["pid"])
+        return httpx.Response(204)
+
+    monkeypatch.setattr("bodro_analyzer.worker.time", SimpleNamespace(monotonic=lambda: now))
+    extractor = IsolatedExtractor("/models", factory=fake_factory)
+    with httpx.Client(transport=httpx.MockTransport(handle)) as http:
+        worker = Worker(http, "http://b", "t", str(tmp_path), extractor, sleep=sleep)
+        try:
+            worker.process("song.flac")
+            child = extractor._process
+            worker._wait(300)
+            worker.process("song.flac")
+            worker._wait(599)
+            assert child.is_alive() and pids[0] == pids[1]
+            worker._wait(60)
+            assert now == 959 and not child.is_alive()
+            worker._wait(300)
+            assert extractor._process is None
+            worker.process("song.flac")
+            assert pids[2] != pids[1]
+        finally:
+            extractor.close()
 
 
 def test_processes_jobs_and_reports_errors(tmp_path: Path) -> None:
