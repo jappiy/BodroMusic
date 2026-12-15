@@ -1,5 +1,11 @@
 # BodroMusic — резюме проекта для передачи
 
+2026-12-15 ([064](history/064-song-recognition.md)) — app 0.35.0, bodrod 0.31.0 на NAS.
+Распознавание в поиске при настроенном сервисе загрузок. Android CI с эмулятором и Release прошли,
+207 модульных тестов в исходниках, 278 серверных тестов и Ruff прошли. На NAS проверен чистый пример.
+Остаётся проверить микрофон телефона, шум и переход к загрузке. Зависимость от неофициального API Shazam.
+Архитектура — [PLAN](PLAN.md).
+
 2026-12-15 ([063](history/063-encoding-diagnosis.md)) — bodrod 0.30.2 установлен на NAS. 277 тестов, Ruff и CI прошли. Исправлено 28 тегов в 16 файлах, результат подтверждён в Navidrome.
 
 2026-12-15 ([062](history/062-chart-songs-share.md)) — app 0.34.0. Карточки песен и даты в «Чартах»,
@@ -41,12 +47,12 @@ Last.fm требует Pro для методов рекомендаций (HTTP 
 
 - Репозиторий: `jappiy/BodroMusic` (раньше назывался `invest`, переименован).
 - Рабочая ветка: **`claude/new-session-fi1p6v`** — весь код здесь, в основную ветку **не слит**, PR не открыт.
-- Текущая версия приложения: **0.34.0** (`versionCode 38`), задаётся в `app/build.gradle.kts`.
-  Версия сервиса загрузок bodrod: **0.30.2** (`server/bodrod/__init__.py`, `server/pyproject.toml`);
+- Текущая версия приложения: **0.35.0** (`versionCode 39`), задаётся в `app/build.gradle.kts`.
+  Версия сервиса загрузок bodrod: **0.31.0** (`server/bodrod/__init__.py`, `server/pyproject.toml`);
   установлен на NAS 2026-12-15, health подтверждён. Octo **2026.11.15** установлен и проверен.
   Воркер анализа звучания: **0.3.1** (`analyzer/`; на NAS — 0.3.0).
-- Последний предварительный релиз с APK: https://github.com/jappiy/BodroMusic/releases/tag/v0.34.0
-  (`BodroMusic-0.34.0.apk` и `BodroMusic-0.34.0-debug.apk`). Оба APK в `dist/`, SHA-256 вычислены, штатная подпись проверена.
+- Последний предварительный релиз с APK: https://github.com/jappiy/BodroMusic/releases/tag/v0.35.0
+  (`BodroMusic-0.35.0.apk` и `BodroMusic-0.35.0-debug.apk`). Оба APK в `dist/`, SHA-256 вычислены, штатная подпись проверена.
 - Эталоны владельца (скриншоты и видео Яндекс Музыки): `docs/refs/<дата>/`.
 - Установка bodrod и анализатора на NAS — только по [`docs/DEPLOY.md`](DEPLOY.md): образ `bodrod:local` собирается
   на NAS из скопированной папки, теги GHCR в YAML не пишутся.
@@ -541,6 +547,7 @@ ffmpeg (любые форматы, 120 с трека), анализ — в до�
 | 060 | 2026-12-15 | Опрос источников при полном пуле, лимит 300, подтверждены рекомендации ListenBrainz и Octo | bodrod 0.30.1 | [060-pool-sources.md](history/060-pool-sources.md) |
 | 062 | 2026-12-15 | Карточки песен, повторный выбор вкладки, проверка «На пробу», отправка из плеера | app 0.34.0, CI и оба APK проверены | [062-chart-songs-share.md](history/062-chart-songs-share.md) |
 | 063 | 2026-12-15 | Автоисправление кодировки в Lidarr и смешанных названиях | bodrod 0.30.2 на NAS, 28 тегов исправлено | [063-encoding-diagnosis.md](history/063-encoding-diagnosis.md) |
+| 064 | 2026-12-15 | Распознавание песни через микрофон и поиск | app 0.35.0, bodrod 0.31.0 на NAS | [064-song-recognition.md](history/064-song-recognition.md) |
 | 061 | 2026-12-15 | Прокрутка вариантов качества звука выше мини-плеера | app 0.33.1, CI и оба APK проверены | [061-player-bottom-padding.md](history/061-player-bottom-padding.md) |
 
 ## 11. Продолжение на компьютере владельца (Windows, папка `C:\Projects\BodroMusic`)
