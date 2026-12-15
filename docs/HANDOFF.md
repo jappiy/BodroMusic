@@ -1,5 +1,8 @@
 # BodroMusic — резюме проекта для передачи
 
+2026-12-15 ([061](history/061-player-bottom-padding.md)) — app 0.33.1 учитывает высоту мини-плеера при прокрутке настроек.
+Android CI и Release прошли, локально 51 тест приложения. Оба опубликованных APK скачаны и проверены.
+
 2026-12-15 ([060](history/060-pool-sources.md)) — bodrod 0.30.1 установлен на NAS. Лимит 300, опрос
 источников при любой заполненности. ListenBrainz и Octo дали реальные заявки. 271 тест, Ruff и CI прошли.
 Last.fm требует Pro для методов рекомендаций (HTTP 403, код 33). Загрузки продолжаются.
@@ -31,12 +34,12 @@ Last.fm требует Pro для методов рекомендаций (HTTP 
 
 - Репозиторий: `jappiy/BodroMusic` (раньше назывался `invest`, переименован).
 - Рабочая ветка: **`claude/new-session-fi1p6v`** — весь код здесь, в основную ветку **не слит**, PR не открыт.
-- Текущая версия приложения: **0.33.0** (`versionCode 36`), задаётся в `app/build.gradle.kts`.
+- Текущая версия приложения: **0.33.1** (`versionCode 37`), задаётся в `app/build.gradle.kts`.
   Версия сервиса загрузок bodrod: **0.30.1** (`server/bodrod/__init__.py`, `server/pyproject.toml`);
   установлен на NAS 2026-12-15, health подтверждён. Octo **2026.11.15** установлен и проверен.
   Воркер анализа звучания: **0.3.1** (`analyzer/`; на NAS — 0.3.0).
-- Последний предварительный релиз с APK: https://github.com/jappiy/BodroMusic/releases/tag/v0.33.0
-  (`BodroMusic-0.33.0.apk` и `BodroMusic-0.33.0-debug.apk`). Оба опубликованных APK в `dist/`, штатная подпись проверена.
+- Последний предварительный релиз с APK: https://github.com/jappiy/BodroMusic/releases/tag/v0.33.1
+  (`BodroMusic-0.33.1.apk` и `BodroMusic-0.33.1-debug.apk`). Оба APK в `dist/`, SHA-256 файлов и штатная подпись проверены.
 - Эталоны владельца (скриншоты и видео Яндекс Музыки): `docs/refs/<дата>/`.
 - Установка bodrod и анализатора на NAS — только по [`docs/DEPLOY.md`](DEPLOY.md): образ `bodrod:local` собирается
   на NAS из скопированной папки, теги GHCR в YAML не пишутся.
@@ -529,6 +532,7 @@ ffmpeg (любые форматы, 120 с трека), анализ — в до�
 | 058 | 2026-12-15 | Публикация в GitHub и обновление NAS, проверка версии и файлов | bodrod 0.30.0 | [058-bodrod-publish.md](history/058-bodrod-publish.md) |
 | 059 | 2026-12-15 | Диагностика нулей ListenBrainz и Octo при полном пуле | bodrod 0.30.0 | [059-refill-diagnostics.md](history/059-refill-diagnostics.md) |
 | 060 | 2026-12-15 | Опрос источников при полном пуле, лимит 300, подтверждены рекомендации ListenBrainz и Octo | bodrod 0.30.1 | [060-pool-sources.md](history/060-pool-sources.md) |
+| 061 | 2026-12-15 | Прокрутка вариантов качества звука выше мини-плеера | app 0.33.1, CI и оба APK проверены | [061-player-bottom-padding.md](history/061-player-bottom-padding.md) |
 
 ## 11. Продолжение на компьютере владельца (Windows, папка `C:\Projects\BodroMusic`)
 
