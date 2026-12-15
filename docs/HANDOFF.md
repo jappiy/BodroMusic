@@ -1,5 +1,9 @@
 # BodroMusic — резюме проекта для передачи
 
+2026-12-15 ([060](history/060-pool-sources.md)) — bodrod 0.30.1 установлен на NAS. Лимит 300, опрос
+источников при любой заполненности. ListenBrainz и Octo дали реальные заявки. 271 тест, Ruff и CI прошли.
+Last.fm требует Pro для методов рекомендаций (HTTP 403, код 33). Загрузки продолжаются.
+
 2026-12-15 ([058](history/058-bodrod-publish.md)) — bodrod 0.30.0 опубликован в GitHub и установлен на NAS.
 Параллельный опрос источников и объединение повторных запросов подбора. 268 тестов и Ruff прошли, Docker healthy.
 
@@ -28,7 +32,7 @@
 - Репозиторий: `jappiy/BodroMusic` (раньше назывался `invest`, переименован).
 - Рабочая ветка: **`claude/new-session-fi1p6v`** — весь код здесь, в основную ветку **не слит**, PR не открыт.
 - Текущая версия приложения: **0.33.0** (`versionCode 36`), задаётся в `app/build.gradle.kts`.
-  Версия сервиса загрузок bodrod: **0.30.0** (`server/bodrod/__init__.py`, `server/pyproject.toml`);
+  Версия сервиса загрузок bodrod: **0.30.1** (`server/bodrod/__init__.py`, `server/pyproject.toml`);
   установлен на NAS 2026-12-15, health подтверждён. Octo **2026.11.15** установлен и проверен.
   Воркер анализа звучания: **0.3.1** (`analyzer/`; на NAS — 0.3.0).
 - Последний предварительный релиз с APK: https://github.com/jappiy/BodroMusic/releases/tag/v0.33.0
@@ -523,6 +527,8 @@ ffmpeg (любые форматы, 120 с трека), анализ — в до�
 | 055 | 2026-11-29 | Octo как дополнительный персональный источник | app 0.33.0 / bodrod 0.28.0; NAS и релиз проверены | [055-octo-integration.md](history/055-octo-integration.md) |
 | 057 | 2026-12-15 | Личные и глобальные подводки чередуются; больше коротких фактов о конкретной песне | bodrod 0.29.0; CI зелёный, NAS установлен | [057-track-blurb-variety.md](history/057-track-blurb-variety.md) |
 | 058 | 2026-12-15 | Публикация в GitHub и обновление NAS, проверка версии и файлов | bodrod 0.30.0 | [058-bodrod-publish.md](history/058-bodrod-publish.md) |
+| 059 | 2026-12-15 | Диагностика нулей ListenBrainz и Octo при полном пуле | bodrod 0.30.0 | [059-refill-diagnostics.md](history/059-refill-diagnostics.md) |
+| 060 | 2026-12-15 | Опрос источников при полном пуле, лимит 300, подтверждены рекомендации ListenBrainz и Octo | bodrod 0.30.1 | [060-pool-sources.md](history/060-pool-sources.md) |
 
 ## 11. Продолжение на компьютере владельца (Windows, папка `C:\Projects\BodroMusic`)
 
