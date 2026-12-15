@@ -127,6 +127,8 @@ class DownloadsRepository @Inject constructor(
 
     suspend fun discover(query: String): DiscoverResult = client.discover(query)
 
+    suspend fun recognize(pcm: ByteArray) = client.recognize(pcm)
+
     suspend fun artistTopTracks(artist: DiscoverArtist): List<DiscoverTrack> = client.artistTopTracks(artist)
 
     suspend fun artistPopular(name: String): ArtistPopular = client.artistPopular(name)

@@ -202,6 +202,14 @@ fun SearchScreen(
         )
     }
 
+    var recognizing by remember { mutableStateOf(false) }
+    if (recognizing) {
+        RecognitionDialog(discover, onDismiss = { recognizing = false }) { match ->
+            recognizing = false
+            viewModel.setQuery(match)
+            viewModel.commit()
+        }
+    }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag("search-screen"), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Column {
@@ -233,6 +241,12 @@ fun SearchScreen(
                         keyboard?.hide()
                     }),
                 )
+                if (discoverConfigured) {
+                    RecognitionButton {
+                        keyboard?.hide()
+                        recognizing = true
+                    }
+                }
             }
         }
         when (val r = results) {

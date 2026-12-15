@@ -16,6 +16,21 @@ import ru.bodro.music.core.subsonic.SubsonicAuth
 
 class DownloadsClientTest {
     @Test
+    fun `recognition posts authenticated PCM and handles no match`() = runTest {
+        val clip = ByteArray(256000) { it.toByte() }
+        server.enqueue(json("""{"artist":"Artist","title":"Song"}"""))
+        assertEquals(DownloadsClient.Recognition("Artist", "Song"), client().recognize(clip))
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/bodrod/api/v1/recognize", request.url.encodedPath)
+        assertEquals("vasya", request.headers["X-Subsonic-User"])
+        assertEquals("application/octet-stream", request.headers["Content-Type"])
+        assertTrue(clip.contentEquals(request.body!!.toByteArray()))
+        server.enqueue(json("{}"))
+        assertNull(client().recognize(clip).title)
+    }
+
+    @Test
     fun `maintenance schedule sends time and reads updated status`() = runTest {
         server.enqueue(json("""{"enabled":true,"running":false,"dryRun":false,"schedule":"06:30","nextRunAt":1234}"""))
         val status = client().updateMaintenanceSchedule("06:30")

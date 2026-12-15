@@ -206,6 +206,16 @@
 
     <!-- Поиск -->
     <string name="search_hint">Треки, альбомы, исполнители</string>
+    <string name="recognize_song">Распознать песню</string>
+    <string name="recognize_notice">Телефон отправит 8 секунд звука на ваш сервер. Сервер передаст в Shazam только акустический отпечаток. Запись не сохраняется.</string>
+    <string name="recognize_start">Слушать</string>
+    <string name="recognize_listen">Слушаю музыку…</string>
+    <string name="recognize_wait">Ищу совпадение…</string>
+    <string name="recognize_none">Не удалось узнать песню. Попробуйте ещё раз ближе к источнику музыки.</string>
+    <string name="recognize_mic">Микрофон недоступен. Проверьте разрешение на запись звука и доступ к микрофону.</string>
+    <string name="recognize_error">Распознавание недоступно. Проверьте соединение и версию сервиса загрузок (нужна 0.31.0 или новее).</string>
+    <string name="recognize_match">%1$s\n%2$s</string>
+    <string name="recognize_search">Найти трек</string>
     <string name="search_history">Вы искали</string>
     <string name="search_clear_history">Очистить историю</string>
     <string name="search_nothing">По запросу «%1$s» ничего не найдено</string>

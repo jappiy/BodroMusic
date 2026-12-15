@@ -137,6 +137,8 @@ class DiscoverViewModel @Inject constructor(
     private var searchJob: Job? = null
     private var artistJob: Job? = null
 
+    suspend fun recognize(pcm: ByteArray) = downloads.recognize(pcm)
+
     fun search(query: String) {
         val current = _state.value
         if (current != null && current.query == query && current.result !is LoadState.Error) return

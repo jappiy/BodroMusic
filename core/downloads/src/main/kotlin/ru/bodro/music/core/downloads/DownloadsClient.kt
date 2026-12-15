@@ -59,6 +59,16 @@ class DownloadsClient(
 
     suspend fun discover(query: String): DiscoverResult = get(listOf("api", "v1", "discover"), listOf("q" to query))
 
+    @Serializable
+    data class Recognition(val artist: String? = null, val title: String? = null)
+
+    suspend fun recognize(pcm: ByteArray): Recognition {
+        val body = pcm.toRequestBody("application/octet-stream".toMediaType())
+        return execute(Request.Builder().url(url(listOf("api", "v1", "recognize"))).post(body), null) {
+            downloadsJson.decodeFromString(Recognition.serializer(), it)
+        }
+    }
+
     suspend fun artistTopTracks(artist: DiscoverArtist): List<DiscoverTrack> =
         get(listOf("api", "v1", "artists", "top"), listOf("source" to artist.source, "id" to artist.sourceId))
 
