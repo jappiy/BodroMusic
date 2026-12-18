@@ -191,6 +191,9 @@ class LibraryRepository @Inject constructor(
         details.copy(albums = details.albums.visible().sortedWith(compareByDescending<Album> { it.year ?: 0 }.thenBy { it.name })) to top
     }
 
+    suspend fun artistTrackCount(id: String): Int =
+        client.getArtist(id).albums.visible().sumOf { it.songCount }
+
     /** Все треки исполнителя (для «играть всё» и волны по исполнителю). */
     suspend fun artistSongs(artistId: String, limit: Int = 200): List<Song> = coroutineScope {
         val albums = client.getArtist(artistId).albums

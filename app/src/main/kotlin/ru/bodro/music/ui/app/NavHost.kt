@@ -87,7 +87,6 @@ fun BodroNavHost(navController: NavHostController, modifier: Modifier = Modifier
                 onOpenPlaylists = { navController.navigate(PlaylistsRoute) },
                 onOpenArtists = { navController.navigate(ArtistsRoute) },
                 onOpenStarredArtists = { navController.navigate(StarredArtistsRoute) },
-                onOpenAlbums = { navController.navigate(AlbumsRoute(AlbumSort.Name.name)) },
                 onOpenStarredAlbums = { navController.navigate(AlbumsRoute(AlbumSort.Starred.name, starredOnly = true)) },
                 onOpenGenres = { navController.navigate(GenresRoute) },
                 onOpenTracks = { navController.navigate(TracksRoute) },

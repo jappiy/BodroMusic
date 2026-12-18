@@ -31,6 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -123,6 +127,19 @@ class ArtistsViewModel @Inject constructor(private val library: LibraryRepositor
     private val _state = MutableStateFlow<LoadState<List<Artist>>>(LoadState.Loading)
     val state: StateFlow<LoadState<List<Artist>>> = _state.asStateFlow()
 
+    private val counts = mutableMapOf<String, Int>()
+    private val requests = Semaphore(3)
+
+    suspend fun trackCount(id: String): Int? = counts[id] ?: requests.withPermit {
+        try {
+            library.artistTrackCount(id).also { counts[id] = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun load(starredOnly: Boolean) {
         viewModelScope.launch {
             _state.value = LoadState.Loading
@@ -161,7 +178,12 @@ fun ArtistsScreen(onBack: () -> Unit, starredOnly: Boolean, viewModel: ArtistsVi
                         items(artists, key = { it.id }) { artist ->
                             ListItem(
                                 headlineContent = { Text(artist.name) },
-                                supportingContent = { Text(pluralStringResource(R.plurals.albums, artist.albumCount, artist.albumCount)) },
+                                supportingContent = {
+                                    val count by produceState<Int?>(null, artist.id) {
+                                        value = viewModel.trackCount(artist.id)
+                                    }
+                                    count?.let { Text(pluralStringResource(R.plurals.tracks, it, it)) }
+                                },
                                 leadingContent = { ArtistAvatar(artist.coverArt, Modifier.size(48.dp), sizeHint = 48.dp) },
                                 modifier = Modifier.clickable { navigator.openArtist(artist.id) },
                             )

@@ -1,7 +1,6 @@
 package ru.bodro.music.ui.screens.player
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
@@ -202,10 +201,9 @@ fun FullPlayerScreen(
                     onShare = {
                         val artist = song.artist?.takeIf { it.isNotBlank() }
                         val label = artist?.let { context.getString(R.string.share_track_text, it, song.title) } ?: song.title
-                        val query = Uri.encode(listOfNotNull(artist, song.title).joinToString(" "))
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, "$label\nhttps://music.yandex.ru/search?text=$query")
+                            putExtra(Intent.EXTRA_TEXT, label)
                         }
                         context.startActivity(Intent.createChooser(send, context.getString(R.string.share_track)))
                     },

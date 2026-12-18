@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MusicNote
@@ -135,7 +134,6 @@ fun CollectionScreen(
     onOpenPlaylists: () -> Unit,
     onOpenArtists: () -> Unit,
     onOpenStarredArtists: () -> Unit,
-    onOpenAlbums: () -> Unit,
     onOpenStarredAlbums: () -> Unit,
     onOpenGenres: () -> Unit,
     onOpenTracks: () -> Unit,
@@ -257,7 +255,6 @@ fun CollectionScreen(
         item {
             Column {
                 CollectionEntry(Icons.Rounded.Person, stringResource(R.string.library_artists), null, onOpenArtists, "entry-artists")
-                CollectionEntry(Icons.Rounded.Album, stringResource(R.string.library_albums), null, onOpenAlbums, "entry-albums")
                 CollectionEntry(Icons.Rounded.Category, stringResource(R.string.library_genres), null, onOpenGenres, "entry-genres")
                 CollectionEntry(Icons.Rounded.MusicNote, stringResource(R.string.library_tracks), null, onOpenTracks, "entry-tracks")
             }
